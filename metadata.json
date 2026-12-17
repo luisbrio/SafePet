@@ -1,0 +1,6 @@
+{
+  "name": "SafePet",
+  "description": "Mapa comunitario para reportar mascotas perdidas, encontradas y denuncias de maltrato animal con alertas cercanas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

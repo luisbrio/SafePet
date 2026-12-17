@@ -1,0 +1,877 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and nearby alert settings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name shown on posts and comments."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional avatar URL from Google profile."
+        },
+        "neighborhood": {
+          "type": "string",
+          "description": "Optional neighborhood or city label."
+        },
+        "notificationsEnabled": {
+          "type": "boolean",
+          "description": "Whether nearby new-post notifications are enabled."
+        },
+        "alertRadiusKm": {
+          "type": "integer",
+          "description": "Proximity radius in kilometers for nearby alerts (1 to 50)."
+        },
+        "lastKnownLat": {
+          "type": "number",
+          "description": "Last known latitude used for proximity alerts."
+        },
+        "lastKnownLng": {
+          "type": "number",
+          "description": "Last known longitude used for proximity alerts."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "notificationsEnabled",
+        "alertRadiusKm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PetPost": {
+      "title": "PetPost",
+      "description": "Map report for a lost pet, found pet, or animal abuse incident.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the report author."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the author."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["lost", "found", "abuse"],
+          "description": "Report type: lost pet, found pet, or animal abuse."
+        },
+        "animalType": {
+          "type": "string",
+          "enum": ["dog", "cat", "bird", "other"],
+          "description": "Species category of the animal."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short headline for the report."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description, traits, or incident context."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "resolved", "under_review", "removed"],
+          "description": "Lifecycle status of the report."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Latitude coordinate on the map."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Longitude coordinate on the map."
+        },
+        "locationLabel": {
+          "type": "string",
+          "description": "Human-readable street or neighborhood label."
+        },
+        "manualLocation": {
+          "type": "boolean",
+          "description": "True if the user manually moved the pin instead of using exact GPS."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["none", "image", "video"],
+          "description": "Type of media attached to this post."
+        },
+        "mediaBase64": {
+          "type": "string",
+          "description": "Base64-encoded compressed image or short video payload."
+        },
+        "thumbnailBase64": {
+          "type": "string",
+          "description": "Base64-encoded compressed preview thumbnail for video posts."
+        },
+        "commentCount": {
+          "type": "integer",
+          "description": "Total number of comments on this post."
+        },
+        "reportCount": {
+          "type": "integer",
+          "description": "Total number of abuse/policy reports filed against this post."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "category",
+        "animalType",
+        "title",
+        "description",
+        "status",
+        "latitude",
+        "longitude",
+        "locationLabel",
+        "manualLocation",
+        "mediaType",
+        "commentCount",
+        "reportCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment or question posted under a map report.",
+      "type": "object",
+      "properties": {
+        "postId": {
+          "type": "string",
+          "description": "Parent PetPost document ID."
+        },
+        "postStatus": {
+          "type": "string",
+          "enum": ["active", "resolved"],
+          "description": "Denormalized status of parent post for secure list queries."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the commenter."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the commenter."
+        },
+        "text": {
+          "type": "string",
+          "description": "Comment or question text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "postId",
+        "postStatus",
+        "authorId",
+        "authorName",
+        "text",
+        "createdAt"
+      ]
+    },
+    "PostReport": {
+      "title": "PostReport",
+      "description": "User moderation report flagging an inappropriate or unlawful post.",
+      "type": "object",
+      "properties": {
+        "postId": {
+          "type": "string",
+          "description": "ID of the reported PetPost."
+        },
+        "reporterId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user submitting the report."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "false_info",
+            "illegal_content",
+            "inappropriate_content",
+            "fraud_or_scam",
+            "wrong_location",
+            "spam",
+            "other"
+          ],
+          "description": "Reason category for reporting the post."
+        },
+        "details": {
+          "type": "string",
+          "description": "Optional explanatory details provided by the reporter."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending"],
+          "description": "Moderation review status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "postId",
+        "reporterId",
+        "reason",
+        "status",
+        "createdAt"
+      ]
+    },
+    "AdoptionPost": {
+      "title": "AdoptionPost",
+      "description": "Gallery listing for a pet available for responsible adoption.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user offering the pet for adoption."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the publisher."
+        },
+        "petName": {
+          "type": "string",
+          "description": "Name of the pet available for adoption."
+        },
+        "animalType": {
+          "type": "string",
+          "enum": ["dog", "cat", "other"],
+          "description": "Species category of the pet."
+        },
+        "sex": {
+          "type": "string",
+          "enum": ["male", "female", "unknown"],
+          "description": "Sex of the pet."
+        },
+        "ageGroup": {
+          "type": "string",
+          "enum": ["puppy", "young", "adult", "senior"],
+          "description": "Age group of the pet."
+        },
+        "size": {
+          "type": "string",
+          "enum": ["small", "medium", "large"],
+          "description": "Expected or current size of the pet."
+        },
+        "breed": {
+          "type": "string",
+          "description": "Optional breed or mix description."
+        },
+        "description": {
+          "type": "string",
+          "description": "Story, temperament, and adoption requirements."
+        },
+        "vaccinated": {
+          "type": "boolean",
+          "description": "Whether the pet has vaccinations up to date."
+        },
+        "sterilized": {
+          "type": "boolean",
+          "description": "Whether the pet is spayed or neutered."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "adopted", "under_review", "removed"],
+          "description": "Current adoption lifecycle status."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Latitude coordinate for distance sorting."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Longitude coordinate for distance sorting."
+        },
+        "locationLabel": {
+          "type": "string",
+          "description": "Neighborhood or commune label."
+        },
+        "manualLocation": {
+          "type": "boolean",
+          "description": "True if the user picked a custom location instead of live GPS."
+        },
+        "photoBase64": {
+          "type": "string",
+          "description": "Compressed Base64 JPEG photo of the pet."
+        },
+        "commentCount": {
+          "type": "integer",
+          "description": "Total number of public questions/comments on this adoption listing."
+        },
+        "reportCount": {
+          "type": "integer",
+          "description": "Total number of community moderation reports filed against this adoption listing."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "petName",
+        "animalType",
+        "sex",
+        "ageGroup",
+        "size",
+        "description",
+        "vaccinated",
+        "sterilized",
+        "status",
+        "latitude",
+        "longitude",
+        "locationLabel",
+        "manualLocation",
+        "photoBase64",
+        "commentCount",
+        "reportCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdoptionReport": {
+      "title": "AdoptionReport",
+      "description": "User moderation report flagging an inappropriate, misleading, or fraudulent adoption listing.",
+      "type": "object",
+      "properties": {
+        "adoptionId": {
+          "type": "string",
+          "description": "ID of the reported AdoptionPost."
+        },
+        "reporterId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user submitting the report."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "false_info",
+            "illegal_content",
+            "inappropriate_content",
+            "fraud_or_scam",
+            "wrong_location",
+            "spam",
+            "other"
+          ],
+          "description": "Reason category for reporting the adoption post."
+        },
+        "details": {
+          "type": "string",
+          "description": "Optional explanatory details provided by the reporter."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending"],
+          "description": "Moderation review status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "adoptionId",
+        "reporterId",
+        "reason",
+        "status",
+        "createdAt"
+      ]
+    },
+    "AdoptionComment": {
+      "title": "AdoptionComment",
+      "description": "Public comment or question under an adoption listing.",
+      "type": "object",
+      "properties": {
+        "adoptionId": {
+          "type": "string",
+          "description": "Parent AdoptionPost document ID."
+        },
+        "adoptionStatus": {
+          "type": "string",
+          "enum": ["available", "adopted"],
+          "description": "Denormalized status of parent adoption post for secure list queries."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the commenter."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the commenter."
+        },
+        "text": {
+          "type": "string",
+          "description": "Public comment or question text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "adoptionId",
+        "adoptionStatus",
+        "authorId",
+        "authorName",
+        "text",
+        "createdAt"
+      ]
+    },
+    "AdoptionChat": {
+      "title": "AdoptionChat",
+      "description": "Private 1-on-1 direct message conversation between an interested user and the adoption publisher.",
+      "type": "object",
+      "properties": {
+        "adoptionId": {
+          "type": "string",
+          "description": "Referenced AdoptionPost document ID."
+        },
+        "petName": {
+          "type": "string",
+          "description": "Cached pet name for conversation list rendering."
+        },
+        "animalType": {
+          "type": "string",
+          "enum": ["dog", "cat", "other"],
+          "description": "Species category of the pet."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the adoption publisher."
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Display name of the adoption publisher."
+        },
+        "adopterId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the interested user."
+        },
+        "adopterName": {
+          "type": "string",
+          "description": "Display name of the interested user."
+        },
+        "participantIds": {
+          "type": "array",
+          "description": "Exactly 2 UIDs [ownerId, adopterId] for participant-only access checks."
+        },
+        "lastMessage": {
+          "type": "string",
+          "description": "Latest message preview text."
+        },
+        "lastSenderId": {
+          "type": "string",
+          "description": "UID of the sender of the latest message."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of messages sent in this private chat."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "adoptionId",
+        "petName",
+        "animalType",
+        "ownerId",
+        "ownerName",
+        "adopterId",
+        "adopterName",
+        "participantIds",
+        "lastMessage",
+        "lastSenderId",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdoptionMessage": {
+      "title": "AdoptionMessage",
+      "description": "Private direct message inside an AdoptionChat thread.",
+      "type": "object",
+      "properties": {
+        "chatId": {
+          "type": "string",
+          "description": "Parent AdoptionChat document ID."
+        },
+        "senderId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the message sender."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the message sender."
+        },
+        "participantIds": {
+          "type": "array",
+          "description": "Denormalized [ownerId, adopterId] array matching the parent chat for fast local list security."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message body."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "chatId",
+        "senderId",
+        "senderName",
+        "participantIds",
+        "text",
+        "createdAt"
+      ]
+    },
+    "PublicUserProfile": {
+      "title": "PublicUserProfile",
+      "description": "Non-PII public profile card (displayName and avatar photoUrl) used when tapping a user name.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name shown in posts, comments, and user popups."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional public avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Owner-scoped block record preventing private chat interactions with a blocked user.",
+      "type": "object",
+      "properties": {
+        "blockerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user initiating the block."
+        },
+        "blockedUserId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the blocked user."
+        },
+        "blockedUserName": {
+          "type": "string",
+          "description": "Cached display name of the blocked user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "blockerId",
+        "blockedUserId",
+        "blockedUserName",
+        "createdAt"
+      ]
+    },
+    "DirectChat": {
+      "title": "DirectChat",
+      "description": "Private text-only 1-on-1 chat thread between any two community users.",
+      "type": "object",
+      "properties": {
+        "user1Id": {
+          "type": "string",
+          "description": "Lexicographically smaller Firebase Auth UID participant."
+        },
+        "user1Name": {
+          "type": "string",
+          "description": "Display name of user1."
+        },
+        "user1PhotoUrl": {
+          "type": "string",
+          "description": "Optional avatar URL of user1."
+        },
+        "user2Id": {
+          "type": "string",
+          "description": "Lexicographically larger Firebase Auth UID participant."
+        },
+        "user2Name": {
+          "type": "string",
+          "description": "Display name of user2."
+        },
+        "user2PhotoUrl": {
+          "type": "string",
+          "description": "Optional avatar URL of user2."
+        },
+        "participantIds": {
+          "type": "array",
+          "description": "Exactly 2 sorted UIDs [user1Id, user2Id]."
+        },
+        "lastMessage": {
+          "type": "string",
+          "description": "Latest text message preview."
+        },
+        "lastSenderId": {
+          "type": "string",
+          "description": "UID of the sender of the latest message."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of text messages sent."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "user1Id",
+        "user1Name",
+        "user2Id",
+        "user2Name",
+        "participantIds",
+        "lastMessage",
+        "lastSenderId",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Text-only private direct message inside a DirectChat (no images or videos permitted).",
+      "type": "object",
+      "properties": {
+        "chatId": {
+          "type": "string",
+          "description": "Parent DirectChat document ID."
+        },
+        "senderId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the sender."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the sender."
+        },
+        "participantIds": {
+          "type": "array",
+          "description": "Denormalized [user1Id, user2Id] matching parent chat."
+        },
+        "text": {
+          "type": "string",
+          "description": "Plain text message content (1 to 1000 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "chatId",
+        "senderId",
+        "senderName",
+        "participantIds",
+        "text",
+        "createdAt"
+      ]
+    },
+    "UserChatReport": {
+      "title": "UserChatReport",
+      "description": "Moderation report against a user or offensive private chat message (advertising, offensive language, sexual content, fraud).",
+      "type": "object",
+      "properties": {
+        "reporterId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reporting user."
+        },
+        "reportedUserId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reported user."
+        },
+        "reportedUserName": {
+          "type": "string",
+          "description": "Display name of the reported user."
+        },
+        "chatId": {
+          "type": "string",
+          "description": "Optional direct or adoption chat ID where the incident occurred."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "Optional specific message ID being reported."
+        },
+        "messageExcerpt": {
+          "type": "string",
+          "description": "Optional excerpt of the offending text message."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "spam_advertising",
+            "offensive_messages",
+            "sexual_content",
+            "fraud_or_scam",
+            "other"
+          ],
+          "description": "Reason category for the abuse report."
+        },
+        "details": {
+          "type": "string",
+          "description": "Optional extra context submitted by the reporter."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending"],
+          "description": "Moderation review status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "reporterId",
+        "reportedUserId",
+        "reportedUserName",
+        "reason",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-scoped user profile and alert preferences."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicUserProfile" },
+      "description": "Public non-PII user display names and avatar URLs for user profile popups."
+    },
+    "/users/{userId}/blocked_users/{blockedUserId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Users blocked by userId from sending private messages."
+    },
+    "/pet_posts/{postId}": {
+      "schema": { "$ref": "#/entities/PetPost" },
+      "description": "Community pet and animal welfare map reports."
+    },
+    "/pet_posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Comments and questions under a specific map report."
+    },
+    "/post_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/PostReport" },
+      "description": "Reports filed against inappropriate or unlawful posts."
+    },
+    "/adoptions/{adoptionId}": {
+      "schema": { "$ref": "#/entities/AdoptionPost" },
+      "description": "Instagram-style gallery listings for pets available for adoption."
+    },
+    "/adoptions/{adoptionId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/AdoptionComment" },
+      "description": "Public comments and questions under a specific adoption listing."
+    },
+    "/adoption_chats/{chatId}": {
+      "schema": { "$ref": "#/entities/AdoptionChat" },
+      "description": "Private direct-message threads between an adopter and an adoption publisher."
+    },
+    "/adoption_chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AdoptionMessage" },
+      "description": "Private direct messages inside a specific adoption chat."
+    },
+    "/adoption_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AdoptionReport" },
+      "description": "Reports filed against inappropriate or fraudulent adoption listings."
+    },
+    "/direct_chats/{chatId}": {
+      "schema": { "$ref": "#/entities/DirectChat" },
+      "description": "Private text-only 1-on-1 direct chat threads between community users."
+    },
+    "/direct_chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Text-only private messages inside a DirectChat."
+    },
+    "/user_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/UserChatReport" },
+      "description": "Reports filed against users or offensive messages in private chats."
+    }
+  }
+}

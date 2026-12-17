@@ -1,0 +1,794 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('neighborhood' in data) || data.neighborhood == null || (data.neighborhood is string && data.neighborhood.size() <= 100)) &&
+             data.notificationsEnabled is bool &&
+             data.alertRadiusKm is int && data.alertRadiusKm >= 1 && data.alertRadiusKm <= 50 &&
+             (!('lastKnownLat' in data) || data.lastKnownLat == null || (data.lastKnownLat is number && data.lastKnownLat >= -90.0 && data.lastKnownLat <= 90.0)) &&
+             (!('lastKnownLng' in data) || data.lastKnownLng == null || (data.lastKnownLng is number && data.lastKnownLng >= -180.0 && data.lastKnownLng <= 180.0));
+    }
+
+    function isValidReportReason(reason) {
+      return reason in [
+        'false_info',
+        'illegal_content',
+        'inappropriate_content',
+        'fraud_or_scam',
+        'wrong_location',
+        'spam',
+        'other'
+      ];
+    }
+
+    function isValidPetPost(data) {
+      return data.authorId is string &&
+             data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string &&
+             data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.category in ['lost', 'found', 'abuse'] &&
+             data.animalType in ['dog', 'cat', 'bird', 'other'] &&
+             data.title is string &&
+             data.title.size() >= 3 && data.title.size() <= 100 &&
+             data.description is string &&
+             data.description.size() >= 5 && data.description.size() <= 1000 &&
+             data.status in ['active', 'resolved', 'under_review', 'removed'] &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.locationLabel is string && data.locationLabel.size() <= 180 &&
+             data.manualLocation is bool &&
+             data.mediaType in ['none', 'image', 'video'] &&
+             (!('mediaBase64' in data) || data.mediaBase64 == null || (data.mediaBase64 is string && data.mediaBase64.size() <= 750000)) &&
+             (!('thumbnailBase64' in data) || data.thumbnailBase64 == null || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 200000)) &&
+             data.commentCount is int && data.commentCount >= 0 &&
+             data.reportCount is int && data.reportCount >= 0;
+    }
+
+    function isValidPostComment(data, postId) {
+      return data.postId == postId &&
+             data.postStatus in ['active', 'resolved'] &&
+             data.authorId is string &&
+             data.authorId == request.auth.uid &&
+             data.authorName is string &&
+             data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.text is string &&
+             data.text.size() >= 1 && data.text.size() <= 500;
+    }
+
+    function isValidPostReport(data) {
+      return data.postId is string &&
+             isValidId(data.postId) &&
+             data.reporterId is string &&
+             data.reporterId == request.auth.uid &&
+             isValidReportReason(data.reason) &&
+             (!('details' in data) || data.details == null || (data.details is string && data.details.size() <= 400)) &&
+             data.status == 'pending';
+    }
+
+    function isValidAdoptionReport(data) {
+      return data.adoptionId is string &&
+             isValidId(data.adoptionId) &&
+             data.reporterId is string &&
+             data.reporterId == request.auth.uid &&
+             isValidReportReason(data.reason) &&
+             (!('details' in data) || data.details == null || (data.details is string && data.details.size() <= 400)) &&
+             data.status == 'pending';
+    }
+
+    function isValidAdoptionPost(data) {
+      return data.authorId is string &&
+             data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string &&
+             data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.petName is string &&
+             data.petName.size() >= 2 && data.petName.size() <= 60 &&
+             data.animalType in ['dog', 'cat', 'other'] &&
+             data.sex in ['male', 'female', 'unknown'] &&
+             data.ageGroup in ['puppy', 'young', 'adult', 'senior'] &&
+             data.size in ['small', 'medium', 'large'] &&
+             (!('breed' in data) || data.breed == null || (data.breed is string && data.breed.size() <= 60)) &&
+             data.description is string &&
+             data.description.size() >= 5 && data.description.size() <= 1000 &&
+             data.vaccinated is bool &&
+             data.sterilized is bool &&
+             data.status in ['available', 'adopted', 'under_review', 'removed'] &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.locationLabel is string && data.locationLabel.size() <= 180 &&
+             data.manualLocation is bool &&
+             data.photoBase64 is string &&
+             data.photoBase64.size() >= 1 && data.photoBase64.size() <= 750000 &&
+             data.commentCount is int && data.commentCount >= 0 &&
+             data.reportCount is int && data.reportCount >= 0;
+    }
+
+    function isValidAdoptionComment(data, adoptionId) {
+      return data.adoptionId == adoptionId &&
+             data.adoptionStatus in ['available', 'adopted'] &&
+             data.authorId is string &&
+             data.authorId == request.auth.uid &&
+             data.authorName is string &&
+             data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.text is string &&
+             data.text.size() >= 1 && data.text.size() <= 500;
+    }
+
+    function isValidAdoptionChat(data) {
+      return data.adoptionId is string &&
+             isValidId(data.adoptionId) &&
+             data.petName is string &&
+             data.petName.size() >= 2 && data.petName.size() <= 60 &&
+             data.animalType in ['dog', 'cat', 'other'] &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 60 &&
+             data.adopterId is string && data.adopterId.size() >= 1 && data.adopterId.size() <= 128 &&
+             data.adopterName is string && data.adopterName.size() >= 1 && data.adopterName.size() <= 60 &&
+             data.ownerId != data.adopterId &&
+             data.participantIds is list &&
+             data.participantIds.size() == 2 &&
+             data.participantIds[0] is string &&
+             data.participantIds[1] is string &&
+             data.ownerId in data.participantIds &&
+             data.adopterId in data.participantIds &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             data.lastSenderId is string && data.lastSenderId.size() <= 128 &&
+             data.messageCount is int && data.messageCount >= 0;
+    }
+
+    function isValidAdoptionMessage(data, chatId) {
+      return data.chatId == chatId &&
+             data.senderId is string &&
+             data.senderId == request.auth.uid &&
+             data.senderName is string &&
+             data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.participantIds is list &&
+             data.participantIds.size() == 2 &&
+             data.participantIds[0] is string &&
+             data.participantIds[1] is string &&
+             request.auth.uid in data.participantIds &&
+             data.text is string &&
+             data.text.size() >= 1 && data.text.size() <= 1000;
+    }
+
+    function isBlockedBetween(uidA, uidB) {
+      return exists(/databases/$(database)/documents/users/$(uidA)/blocked_users/$(uidB)) ||
+             exists(/databases/$(database)/documents/users/$(uidB)/blocked_users/$(uidA));
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string &&
+             isValidId(data.userId) &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500));
+    }
+
+    function isValidDirectChat(data) {
+      return data.user1Id is string && isValidId(data.user1Id) &&
+             data.user2Id is string && isValidId(data.user2Id) &&
+             data.user1Id < data.user2Id &&
+             data.user1Name is string && data.user1Name.size() >= 1 && data.user1Name.size() <= 60 &&
+             data.user2Name is string && data.user2Name.size() >= 1 && data.user2Name.size() <= 60 &&
+             (!('user1PhotoUrl' in data) || data.user1PhotoUrl == null || (data.user1PhotoUrl is string && data.user1PhotoUrl.size() <= 500)) &&
+             (!('user2PhotoUrl' in data) || data.user2PhotoUrl == null || (data.user2PhotoUrl is string && data.user2PhotoUrl.size() <= 500)) &&
+             data.participantIds is list &&
+             data.participantIds.size() == 2 &&
+             data.participantIds[0] == data.user1Id &&
+             data.participantIds[1] == data.user2Id &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             data.lastSenderId is string && data.lastSenderId.size() <= 128 &&
+             data.messageCount is int && data.messageCount >= 0;
+    }
+
+    function isValidDirectMessage(data, chatId) {
+      return data.chatId == chatId &&
+             data.senderId is string &&
+             data.senderId == request.auth.uid &&
+             data.senderName is string &&
+             data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.participantIds is list &&
+             data.participantIds.size() == 2 &&
+             data.participantIds[0] is string &&
+             data.participantIds[1] is string &&
+             request.auth.uid in data.participantIds &&
+             data.text is string &&
+             data.text.size() >= 1 && data.text.size() <= 1000;
+    }
+
+    function isValidUserReportReason(reason) {
+      return reason in [
+        'spam_advertising',
+        'offensive_messages',
+        'sexual_content',
+        'fraud_or_scam',
+        'other'
+      ];
+    }
+
+    function isValidUserReport(data) {
+      return data.reporterId is string &&
+             data.reporterId == request.auth.uid &&
+             data.reportedUserId is string &&
+             isValidId(data.reportedUserId) &&
+             data.reportedUserId != request.auth.uid &&
+             data.reportedUserName is string &&
+             data.reportedUserName.size() >= 1 && data.reportedUserName.size() <= 60 &&
+             (!('chatId' in data) || data.chatId == null || (data.chatId is string && data.chatId.size() <= 128)) &&
+             (!('messageId' in data) || data.messageId == null || (data.messageId is string && data.messageId.size() <= 128)) &&
+             (!('messageExcerpt' in data) || data.messageExcerpt == null || (data.messageExcerpt is string && data.messageExcerpt.size() <= 300)) &&
+             isValidUserReportReason(data.reason) &&
+             (!('details' in data) || data.details == null || (data.details is string && data.details.size() <= 400)) &&
+             data.status == 'pending';
+    }
+
+    // --- COLLECTIONS ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'notificationsEnabled', 'alertRadiusKm', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'photoUrl', 'neighborhood', 'notificationsEnabled', 'alertRadiusKm', 'lastKnownLat', 'lastKnownLng', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'neighborhood', 'notificationsEnabled', 'alertRadiusKm', 'lastKnownLat', 'lastKnownLng', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /blocked_users/{blockedUserId} {
+        allow get, list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(blockedUserId) &&
+                         request.auth.uid == userId &&
+                         userId != blockedUserId &&
+                         incoming().keys().hasAll(['blockerId', 'blockedUserId', 'blockedUserName', 'createdAt']) &&
+                         incoming().keys().hasOnly(['blockerId', 'blockedUserId', 'blockedUserName', 'createdAt']) &&
+                         incoming().blockerId == userId &&
+                         incoming().blockedUserId == blockedUserId &&
+                         incoming().blockedUserName is string &&
+                         incoming().blockedUserName.size() >= 1 && incoming().blockedUserName.size() <= 60 &&
+                         isValidTimestamp(incoming().createdAt);
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(blockedUserId) && request.auth.uid == userId;
+      }
+    }
+
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'photoUrl', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPublicProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidPublicProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /pet_posts/{postId} {
+      allow get: if isSignedIn() &&
+                    isValidId(postId) &&
+                    (existing().status in ['active', 'resolved'] || existing().authorId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.status in ['active', 'resolved'] || resource.data.authorId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().status == 'active' &&
+                       incoming().commentCount == 0 &&
+                       incoming().reportCount == 0 &&
+                       incoming().keys().hasAll([
+                         'authorId', 'authorName', 'category', 'animalType',
+                         'title', 'description', 'status', 'latitude', 'longitude',
+                         'locationLabel', 'manualLocation', 'mediaType',
+                         'commentCount', 'reportCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorId', 'authorName', 'category', 'animalType',
+                         'title', 'description', 'status', 'latitude', 'longitude',
+                         'locationLabel', 'manualLocation', 'mediaType',
+                         'mediaBase64', 'thumbnailBase64',
+                         'commentCount', 'reportCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPetPost(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidPetPost(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         (
+                           existing().authorId == request.auth.uid &&
+                           existing().status in ['active', 'resolved'] &&
+                           incoming().status in ['active', 'resolved'] &&
+                           incoming().commentCount == existing().commentCount &&
+                           incoming().reportCount == existing().reportCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'category', 'animalType', 'title', 'description', 'status',
+                             'latitude', 'longitude', 'locationLabel', 'manualLocation',
+                             'mediaType', 'mediaBase64', 'thumbnailBase64', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           existing().status in ['active', 'resolved'] &&
+                           incoming().commentCount == existing().commentCount + 1 &&
+                           incoming().reportCount == existing().reportCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().status in ['active', 'resolved'] &&
+                           existing().authorId != request.auth.uid &&
+                           incoming().commentCount == existing().commentCount &&
+                           incoming().reportCount == existing().reportCount + 1 &&
+                           (
+                             (
+                               existing().reportCount < 5 &&
+                               incoming().status == existing().status &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'updatedAt'])
+                             ) || (
+                               existing().reportCount >= 5 &&
+                               incoming().status == 'under_review' &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'status', 'updatedAt'])
+                             )
+                           )
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && existing().authorId == request.auth.uid;
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() &&
+                      isValidId(postId) &&
+                      isValidId(commentId) &&
+                      (existing().postStatus in ['active', 'resolved'] || existing().authorId == request.auth.uid);
+
+        allow list: if isSignedIn() &&
+                       (resource.data.postStatus in ['active', 'resolved'] || resource.data.authorId == request.auth.uid);
+
+        allow create: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(commentId) &&
+                         incoming().keys().hasAll(['postId', 'postStatus', 'authorId', 'authorName', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['postId', 'postStatus', 'authorId', 'authorName', 'text', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidPostComment(incoming(), postId) &&
+                         exists(/databases/$(database)/documents/pet_posts/$(postId)) &&
+                         get(/databases/$(database)/documents/pet_posts/$(postId)).data.status in ['active', 'resolved'];
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(commentId) &&
+                         existing().authorId == request.auth.uid;
+      }
+    }
+
+    match /post_reports/{reportId} {
+      allow get: if isSignedIn() &&
+                    isValidId(reportId) &&
+                    (
+                      (
+                        resource == null &&
+                        reportId.size() > request.auth.uid.size() + 6 &&
+                        reportId[0:5] == 'post_' &&
+                        reportId[reportId.size() - request.auth.uid.size() - 1 : reportId.size()] == ('_' + request.auth.uid)
+                      ) ||
+                      (resource != null && existing().reporterId == request.auth.uid)
+                    );
+      allow list: if isSignedIn() && resource.data.reporterId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().keys().hasAll(['postId', 'reporterId', 'reason', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['postId', 'reporterId', 'reason', 'details', 'status', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidPostReport(incoming()) &&
+                       reportId == ('post_' + incoming().postId + '_' + request.auth.uid) &&
+                       exists(/databases/$(database)/documents/pet_posts/$(incoming().postId)) &&
+                       get(/databases/$(database)/documents/pet_posts/$(incoming().postId)).data.status in ['active', 'resolved'] &&
+                       get(/databases/$(database)/documents/pet_posts/$(incoming().postId)).data.authorId != request.auth.uid;
+
+      allow update, delete: if false;
+    }
+
+    // --- ADOPTION GALLERY & PRIVATE DIRECT MESSAGES ---
+
+    match /adoptions/{adoptionId} {
+      allow get: if isSignedIn() &&
+                    isValidId(adoptionId) &&
+                    (existing().status in ['available', 'adopted'] || existing().authorId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.status in ['available', 'adopted'] || resource.data.authorId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(adoptionId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().status == 'available' &&
+                       incoming().commentCount == 0 &&
+                       incoming().reportCount == 0 &&
+                       incoming().keys().hasAll([
+                         'authorId', 'authorName', 'petName', 'animalType', 'sex',
+                         'ageGroup', 'size', 'description', 'vaccinated', 'sterilized',
+                         'status', 'latitude', 'longitude', 'locationLabel', 'manualLocation',
+                         'photoBase64', 'commentCount', 'reportCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorId', 'authorName', 'petName', 'animalType', 'sex',
+                         'ageGroup', 'size', 'breed', 'description', 'vaccinated', 'sterilized',
+                         'status', 'latitude', 'longitude', 'locationLabel', 'manualLocation',
+                         'photoBase64', 'commentCount', 'reportCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidAdoptionPost(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(adoptionId) &&
+                       isValidAdoptionPost(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         (
+                           existing().authorId == request.auth.uid &&
+                           existing().status in ['available', 'adopted'] &&
+                           incoming().status in ['available', 'adopted'] &&
+                           incoming().commentCount == existing().commentCount &&
+                           incoming().reportCount == existing().reportCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'petName', 'animalType', 'sex', 'ageGroup', 'size', 'breed',
+                             'description', 'vaccinated', 'sterilized', 'status',
+                             'latitude', 'longitude', 'locationLabel', 'manualLocation',
+                             'photoBase64', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           existing().status in ['available', 'adopted'] &&
+                           incoming().commentCount == existing().commentCount + 1 &&
+                           incoming().reportCount == existing().reportCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().status in ['available', 'adopted'] &&
+                           existing().authorId != request.auth.uid &&
+                           incoming().commentCount == existing().commentCount &&
+                           incoming().reportCount == existing().reportCount + 1 &&
+                           (
+                             (
+                               existing().reportCount < 5 &&
+                               incoming().status == existing().status &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'updatedAt'])
+                             ) || (
+                               existing().reportCount >= 5 &&
+                               incoming().status == 'under_review' &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'status', 'updatedAt'])
+                             )
+                           )
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(adoptionId) && existing().authorId == request.auth.uid;
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() &&
+                      isValidId(adoptionId) &&
+                      isValidId(commentId) &&
+                      (existing().adoptionStatus in ['available', 'adopted'] || existing().authorId == request.auth.uid);
+
+        allow list: if isSignedIn() &&
+                       (resource.data.adoptionStatus in ['available', 'adopted'] || resource.data.authorId == request.auth.uid);
+
+        allow create: if isSignedIn() &&
+                         isValidId(adoptionId) &&
+                         isValidId(commentId) &&
+                         incoming().keys().hasAll(['adoptionId', 'adoptionStatus', 'authorId', 'authorName', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['adoptionId', 'adoptionStatus', 'authorId', 'authorName', 'text', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidAdoptionComment(incoming(), adoptionId) &&
+                         exists(/databases/$(database)/documents/adoptions/$(adoptionId)) &&
+                         get(/databases/$(database)/documents/adoptions/$(adoptionId)).data.status in ['available', 'adopted'];
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() &&
+                         isValidId(adoptionId) &&
+                         isValidId(commentId) &&
+                         existing().authorId == request.auth.uid;
+      }
+    }
+
+    match /adoption_chats/{chatId} {
+      allow get: if isSignedIn() &&
+                    isValidId(chatId) &&
+                    (
+                      (
+                        resource == null &&
+                        chatId.size() > request.auth.uid.size() + 1 &&
+                        chatId[chatId.size() - request.auth.uid.size() - 1 : chatId.size()] == ('_' + request.auth.uid)
+                      ) ||
+                      (resource != null && request.auth.uid in existing().participantIds)
+                    );
+
+      allow list: if isSignedIn() &&
+                     request.auth.uid in resource.data.participantIds;
+
+      allow create: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       incoming().adopterId == request.auth.uid &&
+                       incoming().messageCount == 0 &&
+                       incoming().lastMessage == '' &&
+                       incoming().lastSenderId == '' &&
+                       incoming().keys().hasAll([
+                         'adoptionId', 'petName', 'animalType', 'ownerId', 'ownerName',
+                         'adopterId', 'adopterName', 'participantIds', 'lastMessage',
+                         'lastSenderId', 'messageCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'adoptionId', 'petName', 'animalType', 'ownerId', 'ownerName',
+                         'adopterId', 'adopterName', 'participantIds', 'lastMessage',
+                         'lastSenderId', 'messageCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidAdoptionChat(incoming()) &&
+                       !isBlockedBetween(incoming().ownerId, incoming().adopterId) &&
+                       exists(/databases/$(database)/documents/adoptions/$(incoming().adoptionId)) &&
+                       get(/databases/$(database)/documents/adoptions/$(incoming().adoptionId)).data.authorId == incoming().ownerId &&
+                       get(/databases/$(database)/documents/adoptions/$(incoming().adoptionId)).data.status in ['available', 'adopted'];
+
+      allow update: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       request.auth.uid in existing().participantIds &&
+                       !isBlockedBetween(existing().ownerId, existing().adopterId) &&
+                       isValidAdoptionChat(incoming()) &&
+                       incoming().adoptionId == existing().adoptionId &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().adopterId == existing().adopterId &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().lastSenderId == request.auth.uid &&
+                       incoming().lastMessage.size() >= 1 &&
+                       incoming().messageCount == existing().messageCount + 1 &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'lastMessage', 'lastSenderId', 'messageCount', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+                      isValidId(chatId) &&
+                      isValidId(messageId) &&
+                      request.auth.uid in existing().participantIds;
+
+        allow list: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       request.auth.uid in resource.data.participantIds &&
+                       exists(/databases/$(database)/documents/adoption_chats/$(chatId)) &&
+                       request.auth.uid in get(/databases/$(database)/documents/adoption_chats/$(chatId)).data.participantIds;
+
+        allow create: if isSignedIn() &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['chatId', 'senderId', 'senderName', 'participantIds', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['chatId', 'senderId', 'senderName', 'participantIds', 'text', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidAdoptionMessage(incoming(), chatId) &&
+                         exists(/databases/$(database)/documents/adoption_chats/$(chatId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/adoption_chats/$(chatId)).data.participantIds &&
+                         incoming().participantIds == get(/databases/$(database)/documents/adoption_chats/$(chatId)).data.participantIds &&
+                         !isBlockedBetween(incoming().participantIds[0], incoming().participantIds[1]);
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /adoption_reports/{reportId} {
+      allow get: if isSignedIn() &&
+                    isValidId(reportId) &&
+                    (
+                      (
+                        resource == null &&
+                        reportId.size() > request.auth.uid.size() + 7 &&
+                        reportId[0:6] == 'adopt_' &&
+                        reportId[reportId.size() - request.auth.uid.size() - 1 : reportId.size()] == ('_' + request.auth.uid)
+                      ) ||
+                      (resource != null && existing().reporterId == request.auth.uid)
+                    );
+      allow list: if isSignedIn() && resource.data.reporterId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().keys().hasAll(['adoptionId', 'reporterId', 'reason', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['adoptionId', 'reporterId', 'reason', 'details', 'status', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidAdoptionReport(incoming()) &&
+                       reportId == ('adopt_' + incoming().adoptionId + '_' + request.auth.uid) &&
+                       exists(/databases/$(database)/documents/adoptions/$(incoming().adoptionId)) &&
+                       get(/databases/$(database)/documents/adoptions/$(incoming().adoptionId)).data.status in ['available', 'adopted'] &&
+                       get(/databases/$(database)/documents/adoptions/$(incoming().adoptionId)).data.authorId != request.auth.uid;
+
+      allow update, delete: if false;
+    }
+
+    // --- GENERAL USER-TO-USER TEXT-ONLY PRIVATE CHATS & ABUSE REPORTS ---
+
+    match /direct_chats/{chatId} {
+      allow get: if isSignedIn() &&
+                    isValidId(chatId) &&
+                    (
+                      (
+                        resource == null &&
+                        chatId.split('__').size() == 2 &&
+                        request.auth.uid in chatId.split('__')
+                      ) ||
+                      (resource != null && request.auth.uid in existing().participantIds)
+                    );
+
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+
+      allow create: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       request.auth.uid in incoming().participantIds &&
+                       chatId == (incoming().user1Id + '__' + incoming().user2Id) &&
+                       incoming().messageCount == 0 &&
+                       incoming().lastMessage == '' &&
+                       incoming().lastSenderId == '' &&
+                       incoming().keys().hasAll([
+                         'user1Id', 'user1Name', 'user2Id', 'user2Name',
+                         'participantIds', 'lastMessage', 'lastSenderId',
+                         'messageCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'user1Id', 'user1Name', 'user1PhotoUrl',
+                         'user2Id', 'user2Name', 'user2PhotoUrl',
+                         'participantIds', 'lastMessage', 'lastSenderId',
+                         'messageCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidDirectChat(incoming()) &&
+                       !isBlockedBetween(incoming().user1Id, incoming().user2Id);
+
+      allow update: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       request.auth.uid in existing().participantIds &&
+                       !isBlockedBetween(existing().user1Id, existing().user2Id) &&
+                       isValidDirectChat(incoming()) &&
+                       incoming().user1Id == existing().user1Id &&
+                       incoming().user2Id == existing().user2Id &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().lastSenderId == request.auth.uid &&
+                       incoming().lastMessage.size() >= 1 &&
+                       incoming().messageCount == existing().messageCount + 1 &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'lastMessage', 'lastSenderId', 'messageCount', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+                      isValidId(chatId) &&
+                      isValidId(messageId) &&
+                      request.auth.uid in existing().participantIds;
+
+        allow list: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       request.auth.uid in resource.data.participantIds &&
+                       exists(/databases/$(database)/documents/direct_chats/$(chatId)) &&
+                       request.auth.uid in get(/databases/$(database)/documents/direct_chats/$(chatId)).data.participantIds;
+
+        allow create: if isSignedIn() &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['chatId', 'senderId', 'senderName', 'participantIds', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['chatId', 'senderId', 'senderName', 'participantIds', 'text', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidDirectMessage(incoming(), chatId) &&
+                         exists(/databases/$(database)/documents/direct_chats/$(chatId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/direct_chats/$(chatId)).data.participantIds &&
+                         incoming().participantIds == get(/databases/$(database)/documents/direct_chats/$(chatId)).data.participantIds &&
+                         !isBlockedBetween(incoming().participantIds[0], incoming().participantIds[1]);
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /user_reports/{reportId} {
+      allow get: if isSignedIn() &&
+                    isValidId(reportId) &&
+                    existing().reporterId == request.auth.uid;
+
+      allow list: if isSignedIn() && resource.data.reporterId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().keys().hasAll(['reporterId', 'reportedUserId', 'reportedUserName', 'reason', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly([
+                         'reporterId', 'reportedUserId', 'reportedUserName',
+                         'chatId', 'messageId', 'messageExcerpt',
+                         'reason', 'details', 'status', 'createdAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidUserReport(incoming());
+
+      allow update, delete: if false;
+    }
+  }
+}

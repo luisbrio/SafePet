@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">SafePet</string>
+    <string name="notification_channel_name">Alertas cercanas</string>
+    <string name="notification_channel_desc">Notificaciones cuando alguien cercano reporta una mascota perdida, encontrada o maltrato animal.</string>
+    <string name="auth_title">SafePet</string>
+    <string name="auth_subtitle">Mapa solidario para reunir mascotas con sus familias, combatir el maltrato animal y promover la adopción responsable.</string>
+    <string name="auth_google_button">Continuar con Google</string>
+    <string name="auth_google_hint">Acceso rápido y seguro con tu cuenta de Google</string>
+    <string name="action_publish">Publicar</string>
+    <string name="action_report_post">Denunciar publicación</string>
+    <string name="action_mark_resolved">Marcar como resuelto</string>
+    <string name="action_delete_post">Eliminar</string>
+    <string name="action_sign_out">Cerrar sesión</string>
+</resources>

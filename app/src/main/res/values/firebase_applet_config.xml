@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-huellita-8d172445-d219-46f5-bc1a-126c7bc3bb2e</string>
+    <string name="recaptcha_site_key" translatable="false">6LfN4kguAAAAAIz4apIRkVkSGM5bwQi2yQPHN5Ah</string>
+</resources>

@@ -1,0 +1,458 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.data.model.PetPost
+import com.example.data.model.UserProfile
+import com.example.ui.components.CategoryPill
+import com.example.ui.components.PostMediaThumbnail
+import com.example.ui.components.formatRelativeTime
+import com.example.ui.theme.CoralDeepInk
+import com.example.ui.theme.CoralPastelContainer
+import com.example.ui.theme.CoralPrimary
+import com.example.ui.theme.CreamCanvas
+import com.example.ui.theme.EspressoInk
+import com.example.ui.theme.SoftClayOutline
+import com.example.ui.theme.WarmBlushSurface
+import com.example.ui.theme.WarmTaupe
+
+@Composable
+fun ProfileSheet(
+  currentUserId: String,
+  userEmail: String?,
+  userProfile: UserProfile?,
+  allPosts: List<PetPost>,
+  onSaveProfile: (displayName: String, neighborhood: String) -> Unit,
+  onSelectPost: (PetPost) -> Unit,
+  onSignOut: () -> Unit,
+  onDismiss: () -> Unit,
+  chatsCount: Int = 0,
+  onOpenMessages: (() -> Unit)? = null,
+  blockedCount: Int = 0,
+  onOpenBlockedUsers: (() -> Unit)? = null,
+  onOpenTerms: (() -> Unit)? = null,
+) {
+  BackHandler { onDismiss() }
+
+  var displayName by remember(userProfile?.displayName) {
+    mutableStateOf(userProfile?.displayName.orEmpty())
+  }
+  var neighborhood by remember(userProfile?.neighborhood) {
+    mutableStateOf(userProfile?.neighborhood.orEmpty())
+  }
+
+  val myPosts = remember(allPosts, currentUserId) {
+    allPosts.filter { it.authorId == currentUserId }
+  }
+
+  Surface(
+    color = CreamCanvas,
+    modifier = Modifier.fillMaxSize(),
+  ) {
+    Column(
+      modifier = Modifier
+        .fillMaxSize()
+        .statusBarsPadding()
+        .navigationBarsPadding(),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 10.dp, vertical = 8.dp),
+      ) {
+        IconButton(onClick = onDismiss) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = "Volver",
+          )
+        }
+        Text(
+          text = "Mi perfil",
+          style = MaterialTheme.typography.titleLarge,
+          modifier = Modifier.weight(1f),
+        )
+      }
+
+      LazyColumn(
+        modifier = Modifier
+          .weight(1f)
+          .fillMaxWidth()
+          .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+      ) {
+        item {
+          Surface(
+            color = WarmBlushSurface,
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, SoftClayOutline),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(
+              modifier = Modifier.padding(18.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              if (!userProfile?.photoUrl.isNullOrBlank()) {
+                AsyncImage(
+                  model = userProfile?.photoUrl,
+                  contentDescription = "Foto de perfil",
+                  contentScale = ContentScale.Crop,
+                  modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape),
+                )
+              } else {
+                Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier
+                    .size(72.dp)
+                    .background(CoralPastelContainer, CircleShape),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Pets,
+                    contentDescription = null,
+                    tint = CoralDeepInk,
+                    modifier = Modifier.size(34.dp),
+                  )
+                }
+              }
+
+              if (!userEmail.isNullOrBlank()) {
+                Text(
+                  text = userEmail,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+
+              OutlinedTextField(
+                value = displayName,
+                onValueChange = { if (it.length <= 60) displayName = it },
+                label = { Text("Nombre visible") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                  focusedContainerColor = Color.White,
+                  unfocusedContainerColor = Color.White,
+                  focusedTextColor = EspressoInk,
+                  unfocusedTextColor = EspressoInk,
+                  focusedLabelColor = CoralPrimary,
+                  unfocusedLabelColor = WarmTaupe,
+                  cursorColor = CoralPrimary,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+              )
+
+              OutlinedTextField(
+                value = neighborhood,
+                onValueChange = { if (it.length <= 100) neighborhood = it },
+                label = { Text("Barrio o comuna (opcional)") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                  focusedContainerColor = Color.White,
+                  unfocusedContainerColor = Color.White,
+                  focusedTextColor = EspressoInk,
+                  unfocusedTextColor = EspressoInk,
+                  focusedLabelColor = CoralPrimary,
+                  unfocusedLabelColor = WarmTaupe,
+                  cursorColor = CoralPrimary,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+              )
+
+              Button(
+                onClick = { onSaveProfile(displayName, neighborhood) },
+                enabled = displayName.trim().isNotEmpty(),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Text("Guardar cambios")
+              }
+            }
+          }
+        }
+
+        if (onOpenMessages != null) {
+          item {
+            Surface(
+              color = Color.White,
+              shape = RoundedCornerShape(20.dp),
+              border = BorderStroke(1.dp, SoftClayOutline),
+              modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpenMessages() }
+                .testTag("profile_messages_button"),
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+              ) {
+                Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier
+                    .size(40.dp)
+                    .background(CoralPastelContainer, CircleShape),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.MailOutline,
+                    contentDescription = null,
+                    tint = CoralDeepInk,
+                    modifier = Modifier.size(20.dp),
+                  )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = "Mensajes privados",
+                    style = MaterialTheme.typography.titleSmall,
+                  )
+                  Text(
+                    text = if (chatsCount > 0) "$chatsCount conversaciones privadas (solo texto)" else "Chats directos y de adopción",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+                if (chatsCount > 0) {
+                  Badge(containerColor = MaterialTheme.colorScheme.primary) {
+                    Text(chatsCount.coerceAtMost(99).toString())
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (onOpenBlockedUsers != null) {
+          item {
+            Surface(
+              color = Color.White,
+              shape = RoundedCornerShape(20.dp),
+              border = BorderStroke(1.dp, SoftClayOutline),
+              modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpenBlockedUsers() }
+                .testTag("profile_blocked_users_button"),
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+              ) {
+                Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier
+                    .size(40.dp)
+                    .background(WarmBlushSurface, CircleShape),
+                ) {
+                  Icon(
+                    imageVector = Icons.Outlined.Block,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp),
+                  )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = "Usuarios bloqueados",
+                    style = MaterialTheme.typography.titleSmall,
+                  )
+                  Text(
+                    text = if (blockedCount > 0) "$blockedCount bloqueados" else "Administrar bloqueos de chat",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+              }
+            }
+          }
+        }
+
+        if (onOpenTerms != null) {
+          item {
+            Surface(
+              color = Color.White,
+              shape = RoundedCornerShape(20.dp),
+              border = BorderStroke(1.dp, SoftClayOutline),
+              modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpenTerms() }
+                .testTag("profile_terms_button"),
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+              ) {
+                Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier
+                    .size(40.dp)
+                    .background(WarmBlushSurface, CircleShape),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Gavel,
+                    contentDescription = null,
+                    tint = CoralDeepInk,
+                    modifier = Modifier.size(20.dp),
+                  )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = "Términos de Uso y Ley 21.020",
+                    style = MaterialTheme.typography.titleSmall,
+                  )
+                  Text(
+                    text = "Condiciones legales en Chile y enlace oficial",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+              }
+            }
+          }
+        }
+
+        item {
+          Text(
+            text = "Mis publicaciones (${myPosts.size})",
+            style = MaterialTheme.typography.titleMedium,
+          )
+        }
+
+        if (myPosts.isEmpty()) {
+          item {
+            Surface(
+              color = Color.White,
+              shape = RoundedCornerShape(18.dp),
+              border = BorderStroke(1.dp, SoftClayOutline),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text(
+                text = "Aún no has publicado reportes. Usa el botón Publicar en el mapa para ayudar a una mascota.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+              )
+            }
+          }
+        } else {
+          items(myPosts, key = { it.id }) { post ->
+            Surface(
+              color = Color.White,
+              shape = RoundedCornerShape(18.dp),
+              border = BorderStroke(1.dp, SoftClayOutline),
+              modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onSelectPost(post) },
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(12.dp),
+              ) {
+                PostMediaThumbnail(
+                  post = post,
+                  modifier = Modifier.size(56.dp),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                  CategoryPill(category = post.postCategory, isResolved = post.isResolved)
+                  Spacer(modifier = Modifier.height(4.dp))
+                  Text(
+                    text = post.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text = formatRelativeTime(post.createdAt),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+              }
+            }
+          }
+        }
+
+        item {
+          OutlinedButton(
+            onClick = onSignOut,
+            shape = RoundedCornerShape(50),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+              contentColor = MaterialTheme.colorScheme.error,
+            ),
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(vertical = 8.dp)
+              .height(50.dp)
+              .testTag("sign_out_button"),
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.Logout,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Cerrar sesión")
+          }
+        }
+
+        item { Spacer(modifier = Modifier.height(12.dp)) }
+      }
+    }
+  }
+}
