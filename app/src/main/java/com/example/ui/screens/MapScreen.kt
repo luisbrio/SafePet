@@ -129,9 +129,14 @@ import com.example.ui.components.CategoryPill
 import com.example.ui.components.PostMediaThumbnail
 import com.example.ui.components.ReportChatUserDialog
 import com.example.ui.components.SafePetCommunityMap
+import com.example.ui.components.TuxedoCatBehaviorEffect
+import com.example.ui.components.TuxedoCatController
+import com.example.ui.components.TuxedoCatLayer
+import com.example.ui.components.TuxedoCatOverlaySlot
 import com.example.ui.components.UserQuickProfileDialog
 import com.example.ui.components.categoryStyle
 import com.example.ui.components.formatRelativeTime
+import com.example.ui.components.rememberTuxedoCatController
 import com.example.ui.theme.AuthLogoTerracotta
 import com.example.ui.theme.CoralDeepInk
 import com.example.ui.theme.CoralPastelContainer
@@ -274,6 +279,22 @@ fun MainFeatureScreen(
   var pendingPublishSheet by remember { mutableStateOf<ActiveOverlaySheet?>(null) }
 
   val snackbarHostState = remember { SnackbarHostState() }
+  val tuxedoCatController = rememberTuxedoCatController()
+  val isCatCompanionVisible = activeSheet == ActiveOverlaySheet.NONE && currentTab != MainTab.MESSAGES
+
+  TuxedoCatBehaviorEffect(
+    controller = tuxedoCatController,
+    enabled = isCatCompanionVisible,
+  )
+
+  var catInitialized by remember { mutableStateOf(false) }
+  LaunchedEffect(currentTab, uiState.isListMode) {
+    if (!catInitialized) {
+      catInitialized = true
+    } else {
+      tuxedoCatController.nudgeCuriosity()
+    }
+  }
 
   var hasPromptedNotificationPermission by remember(currentUserId) { mutableStateOf(false) }
 
@@ -761,8 +782,26 @@ fun MainFeatureScreen(
               },
               onOpenAlerts = { activeSheet = ActiveOverlaySheet.ALERTS },
               onOpenProfile = { activeSheet = ActiveOverlaySheet.PROFILE },
+              catController = if (isCatCompanionVisible) tuxedoCatController else null,
               modifier = Modifier.align(Alignment.BottomCenter),
             )
+          } else if (useNavigationRail && isCatCompanionVisible) {
+            Box(
+              modifier = Modifier
+                .align(Alignment.BottomStart)
+                .navigationBarsPadding()
+                .padding(start = 16.dp, bottom = 12.dp)
+                .width(240.dp),
+            ) {
+              TuxedoCatOverlaySlot(
+                controller = tuxedoCatController,
+                layer = TuxedoCatLayer.BEHIND_UX,
+              )
+              TuxedoCatOverlaySlot(
+                controller = tuxedoCatController,
+                layer = TuxedoCatLayer.ON_TOP_UX,
+              )
+            }
           }
         }
       }
@@ -807,6 +846,7 @@ fun MainFeatureScreen(
                 cameraTarget = GeoPointData(lat, lng, label)
                 cameraMoveNonce++
                 activeSheet = ActiveOverlaySheet.NONE
+                tuxedoCatController.nudgeCuriosity()
               },
             )
           },
@@ -1637,6 +1677,7 @@ private fun SafePetBottomNavBar(
   onPublishClick: () -> Unit,
   onOpenAlerts: () -> Unit,
   onOpenProfile: () -> Unit,
+  catController: TuxedoCatController? = null,
   modifier: Modifier = Modifier,
 ) {
   Box(
@@ -1650,6 +1691,17 @@ private fun SafePetBottomNavBar(
       contentAlignment = Alignment.TopCenter,
       modifier = Modifier.widthIn(max = 580.dp),
     ) {
+      // Behind-UX pass: tucked behind the top rim of the white nav bar and behind the Publish circle
+      if (catController != null) {
+        TuxedoCatOverlaySlot(
+          controller = catController,
+          layer = TuxedoCatLayer.BEHIND_UX,
+          modifier = Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = (-60).dp),
+        )
+      }
+
       Surface(
         color = Color.White.copy(alpha = 0.98f),
         shape = RoundedCornerShape(30.dp),
@@ -1756,6 +1808,17 @@ private fun SafePetBottomNavBar(
             modifier = Modifier.size(30.dp),
           )
         }
+      }
+
+      // On-top-UX pass: walks/naps along the top ledge of the bar and arcs gracefully over center
+      if (catController != null) {
+        TuxedoCatOverlaySlot(
+          controller = catController,
+          layer = TuxedoCatLayer.ON_TOP_UX,
+          modifier = Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = (-60).dp),
+        )
       }
     }
   }

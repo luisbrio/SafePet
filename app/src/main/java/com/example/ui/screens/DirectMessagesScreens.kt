@@ -51,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -94,6 +96,8 @@ fun DirectChatThreadScreen(
 
   var messageText by remember { mutableStateOf("") }
   val listState = rememberLazyListState()
+  val focusManager = LocalFocusManager.current
+  val keyboardController = LocalSoftwareKeyboardController.current
   val otherUserName = chat.otherParticipantName(currentUserId).ifBlank { "Usuario" }
   val otherPhotoUrl = chat.otherParticipantPhotoUrl(currentUserId)
 
@@ -378,6 +382,8 @@ fun DirectChatThreadScreen(
             ) {
               IconButton(
                 onClick = {
+                  focusManager.clearFocus(force = true)
+                  keyboardController?.hide()
                   onSendMessage(messageText) { messageText = "" }
                 },
                 enabled = messageText.isNotBlank() && !isSending,

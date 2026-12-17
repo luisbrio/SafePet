@@ -60,6 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -110,6 +112,8 @@ fun PostDetailSheet(
   var commentText by remember { mutableStateOf("") }
   var showReportDialog by remember { mutableStateOf(false) }
   var showDeleteConfirm by remember { mutableStateOf(false) }
+  val focusManager = LocalFocusManager.current
+  val keyboardController = LocalSoftwareKeyboardController.current
 
   val isAuthor = post.authorId == currentUserId
   val distanceLabel = remember(userLocation, post.latitude, post.longitude) {
@@ -512,6 +516,8 @@ fun PostDetailSheet(
           ) {
             IconButton(
               onClick = {
+                focusManager.clearFocus(force = true)
+                keyboardController?.hide()
                 onSendComment(commentText) {
                   commentText = ""
                 }

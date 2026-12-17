@@ -69,6 +69,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -128,6 +130,8 @@ fun AdoptionDetailSheet(
   var showDeleteConfirm by remember { mutableStateOf(false) }
   var showReportDialog by remember { mutableStateOf(false) }
   var showZoomDialog by remember { mutableStateOf(false) }
+  val focusManager = LocalFocusManager.current
+  val keyboardController = LocalSoftwareKeyboardController.current
 
   val isOwner = adoption.authorId == currentUserId
   val distanceLabel = remember(userLocation, adoption.latitude, adoption.longitude) {
@@ -607,6 +611,8 @@ fun AdoptionDetailSheet(
           ) {
             IconButton(
               onClick = {
+                focusManager.clearFocus(force = true)
+                keyboardController?.hide()
                 onSendComment(commentText) { commentText = "" }
               },
               enabled = commentText.isNotBlank() && !isSubmittingComment,

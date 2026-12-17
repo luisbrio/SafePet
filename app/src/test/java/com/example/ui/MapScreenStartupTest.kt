@@ -11,7 +11,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -1241,5 +1243,247 @@ class MapScreenStartupTest {
     composeRule.waitForIdle()
     org.junit.Assert.assertFalse(isBlocked)
     composeRule.onNodeWithTag("direct_chat_text_only_composer").assertIsDisplayed()
+  }
+
+  @Test
+  fun sendButtons_immediatelyClearFocusAndHideKeyboard_inChatsAndComments() {
+    var hideCallCount = 0
+    val fakeKeyboardController = object : androidx.compose.ui.platform.SoftwareKeyboardController {
+      override fun show() = Unit
+      override fun hide() {
+        hideCallCount++
+      }
+    }
+
+    val samplePost = PetPost(
+      id = "post_kb_1",
+      authorId = "author_1",
+      authorName = "Camila",
+      category = PostCategory.LOST.key,
+      animalType = AnimalType.DOG.key,
+      title = "Perrito en Plaza Ñuñoa",
+      description = "Con collar azul.",
+      status = "active",
+      latitude = -33.453,
+      longitude = -70.598,
+      locationLabel = "Ñuñoa",
+      createdAt = Timestamp.now(),
+    )
+    val sampleAdoption = com.example.data.model.AdoptionPost(
+      id = "adopt_kb_1",
+      authorId = "author_1",
+      authorName = "Sofía",
+      petName = "Luna",
+      animalType = com.example.data.model.AdoptionAnimalType.CAT.key,
+      sex = com.example.data.model.PetSex.FEMALE.key,
+      ageGroup = com.example.data.model.PetAgeGroup.YOUNG.key,
+      size = com.example.data.model.PetSize.SMALL.key,
+      description = "Gatita tranquila.",
+      status = "available",
+      latitude = -33.453,
+      longitude = -70.598,
+      locationLabel = "Ñuñoa",
+    )
+    val directChat = com.example.data.model.DirectChat(
+      id = "me_user__author_1",
+      user1Id = "author_1",
+      user1Name = "Camila",
+      user2Id = "me_user",
+      user2Name = "Yo",
+      participantIds = listOf("author_1", "me_user"),
+    )
+    val adoptionChat = com.example.data.model.AdoptionChat(
+      id = "adopt_kb_1_me_user",
+      adoptionId = "adopt_kb_1",
+      petName = "Luna",
+      animalType = com.example.data.model.AdoptionAnimalType.CAT.key,
+      ownerId = "author_1",
+      ownerName = "Sofía",
+      adopterId = "me_user",
+      adopterName = "Yo",
+      participantIds = listOf("author_1", "me_user"),
+    )
+
+    var mode by mutableStateOf("direct")
+    composeRule.setContent {
+      androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalSoftwareKeyboardController provides fakeKeyboardController,
+      ) {
+        SafePetTheme {
+          when (mode) {
+            "direct" -> com.example.ui.screens.DirectChatThreadScreen(
+              chat = directChat,
+              currentUserId = "me_user",
+              messagesState = com.example.ui.viewmodel.UiState.Success(emptyList()),
+              isSending = false,
+              isBlockedByMe = false,
+              isUpdatingSafety = false,
+              onSendMessage = { _, _ -> },
+              onOpenOtherProfile = {},
+              onRequestBlockUser = {},
+              onUnblockUser = {},
+              onRequestReportUser = {},
+              onRequestReportMessage = {},
+              onBack = {},
+            )
+            "adoption_chat" -> com.example.ui.screens.AdoptionChatThreadScreen(
+              chat = adoptionChat,
+              linkedAdoption = sampleAdoption,
+              currentUserId = "me_user",
+              messagesState = com.example.ui.viewmodel.UiState.Success(emptyList()),
+              isSending = false,
+              onSendMessage = { _, _ -> },
+              onBack = {},
+            )
+            "post_comment" -> com.example.ui.screens.PostDetailSheet(
+              post = samplePost,
+              currentUserId = "me_user",
+              userLocation = GeoPointData(-33.453, -70.598, "Santiago"),
+              commentsState = com.example.ui.viewmodel.UiState.Success(emptyList()),
+              isSubmittingComment = false,
+              onSendComment = { _, _ -> },
+              onMarkResolved = {},
+              onDeletePost = {},
+              onReportPost = { _, _ -> },
+              onCenterOnMap = {},
+              onDismiss = {},
+            )
+            "adoption_comment" -> com.example.ui.screens.AdoptionDetailSheet(
+              adoption = sampleAdoption,
+              currentUserId = "me_user",
+              userLocation = GeoPointData(-33.453, -70.598, "Santiago"),
+              commentsState = com.example.ui.viewmodel.UiState.Success(emptyList()),
+              isSubmittingComment = false,
+              isOpeningChat = false,
+              onSendComment = { _, _ -> },
+              onStartPrivateChat = {},
+              onMarkAsAdopted = {},
+              onDeleteAdoption = {},
+              onReportAdoption = { _, _ -> },
+              onDismiss = {},
+            )
+          }
+        }
+      }
+    }
+
+    // 1. Direct chat
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("direct_chat_message_input").performClick().performTextInput("Hola")
+    composeRule.onNodeWithTag("direct_chat_message_input").assertIsFocused()
+    composeRule.onNodeWithTag("send_direct_message_button").performClick()
+    composeRule.waitForIdle()
+    assertEquals(1, hideCallCount)
+    composeRule.onNodeWithTag("direct_chat_message_input").assertIsNotFocused()
+
+    // 2. Adoption chat
+    mode = "adoption_chat"
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("chat_message_input").performClick().performTextInput("Me interesa Luna")
+    composeRule.onNodeWithTag("chat_message_input").assertIsFocused()
+    composeRule.onNodeWithTag("send_chat_message_button").performClick()
+    composeRule.waitForIdle()
+    assertEquals(2, hideCallCount)
+    composeRule.onNodeWithTag("chat_message_input").assertIsNotFocused()
+
+    // 3. Map post comments
+    mode = "post_comment"
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("comment_input").performClick().performTextInput("Lo vi recién")
+    composeRule.onNodeWithTag("comment_input").assertIsFocused()
+    composeRule.onNodeWithTag("send_comment_button").performClick()
+    composeRule.waitForIdle()
+    assertEquals(3, hideCallCount)
+    composeRule.onNodeWithTag("comment_input").assertIsNotFocused()
+
+    // 4. Adoption post comments
+    mode = "adoption_comment"
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("adoption_comment_input").performClick().performTextInput("¿Está vacunada?")
+    composeRule.onNodeWithTag("adoption_comment_input").assertIsFocused()
+    composeRule.onNodeWithTag("send_adoption_comment_button").performClick()
+    composeRule.waitForIdle()
+    assertEquals(4, hideCallCount)
+    composeRule.onNodeWithTag("adoption_comment_input").assertIsNotFocused()
+  }
+
+  @Test
+  fun tuxedoCatSprites_allFramesHaveConsistent14x16PixelGridAndTuxedoPalette() {
+    val frames = com.example.ui.components.TuxedoCatSprites.ALL_FRAMES
+    org.junit.Assert.assertTrue(frames.size >= 11)
+    frames.forEachIndexed { idx, frame ->
+      assertEquals("Frame $idx should have 14 rows", 14, frame.size)
+      frame.forEachIndexed { rowIdx, row ->
+        assertEquals("Frame $idx row $rowIdx should have 16 cols", 16, row.length)
+        row.forEach { ch ->
+          if (ch != '.') {
+            org.junit.Assert.assertNotNull(
+              "Palette color missing for char '$ch' in frame $idx",
+              com.example.ui.components.TuxedoCatSprites.paletteColor(ch),
+            )
+          }
+        }
+      }
+    }
+
+    assertEquals(
+      com.example.ui.components.TuxedoCatSprites.SLEEP_1,
+      com.example.ui.components.TuxedoCatSprites.frameFor(com.example.ui.components.TuxedoCatAction.SLEEPING, 0),
+    )
+    assertEquals(
+      com.example.ui.components.TuxedoCatSprites.PEEK_BEHIND,
+      com.example.ui.components.TuxedoCatSprites.frameFor(com.example.ui.components.TuxedoCatAction.PEEKING, 0),
+    )
+    assertEquals(
+      com.example.ui.components.TuxedoCatSprites.JUMP,
+      com.example.ui.components.TuxedoCatSprites.frameFor(com.example.ui.components.TuxedoCatAction.JUMPING, 0),
+    )
+  }
+
+  @Test
+  fun tuxedoCatOverlaySlot_rendersDualLayersAndShowsHeartsWhenPetted() {
+    var behindUx by mutableStateOf(false)
+    var xFraction by mutableStateOf(0.16f)
+    lateinit var controller: com.example.ui.components.TuxedoCatController
+
+    composeRule.setContent {
+      SafePetTheme {
+        controller = androidx.compose.runtime.remember(behindUx, xFraction) {
+          com.example.ui.components.TuxedoCatController(
+            initialAction = com.example.ui.components.TuxedoCatAction.SLEEPING,
+            initialXFraction = xFraction,
+            initialBehindUx = behindUx,
+          )
+        }
+        androidx.compose.foundation.layout.Box {
+          com.example.ui.components.TuxedoCatOverlaySlot(
+            controller = controller,
+            layer = com.example.ui.components.TuxedoCatLayer.BEHIND_UX,
+          )
+          com.example.ui.components.TuxedoCatOverlaySlot(
+            controller = controller,
+            layer = com.example.ui.components.TuxedoCatLayer.ON_TOP_UX,
+          )
+        }
+      }
+    }
+
+    composeRule.waitForIdle()
+    assertEquals(com.example.ui.components.TuxedoCatAction.SLEEPING, controller.action)
+    assertEquals(0, controller.heartBurstNonce)
+
+    // Petting the tuxedo cat triggers happy state + floating hearts burst
+    composeRule.onNodeWithTag("tuxedo_cat_companion").assertIsDisplayed().performClick()
+    composeRule.waitForIdle()
+    assertEquals(com.example.ui.components.TuxedoCatAction.PETTED_HAPPY, controller.action)
+    org.junit.Assert.assertTrue(controller.isPetted)
+    assertEquals(1, controller.heartBurstNonce)
+
+    // When crossing behind the centered Publish button, touch capture is disabled so navigation is never blocked
+    behindUx = true
+    xFraction = 0.50f
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("tuxedo_cat_companion").assertDoesNotExist()
+    composeRule.onNodeWithTag("tuxedo_cat_companion_behind").assertIsDisplayed()
   }
 }
