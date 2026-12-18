@@ -163,65 +163,210 @@ private val GoogleMapsLightTileFilter: ColorMatrixColorFilter by lazy {
   ColorMatrixColorFilter(desaturate)
 }
 
-private fun createPinDrawable(
-  context: Context,
-  fillColor: Int,
-  strokeColor: Int,
+internal const val DEFAULT_COMMUNITY_MAP_ZOOM = 16.5
+
+internal data class SolidPinSpec(
+  val fillColorInt: Int,
+  val borderColorInt: Int,
+  val symbolColorInt: Int,
+  val symbolKind: PinSymbolKind,
+)
+
+internal enum class PinSymbolKind {
+  PAW,
+  EXCLAMATION,
+  CHECK,
+}
+
+internal fun solidPinSpecFor(category: PostCategory, isResolved: Boolean): SolidPinSpec {
+  if (isResolved) {
+    return SolidPinSpec(
+      fillColorInt = 0xFF8A74B8.toInt(),
+      borderColorInt = 0xFFFFFFFF.toInt(),
+      symbolColorInt = 0xFFFFFFFF.toInt(),
+      symbolKind = PinSymbolKind.CHECK,
+    )
+  }
+  return when (category) {
+    PostCategory.LOST -> SolidPinSpec(
+      fillColorInt = 0xFFE53935.toInt(),
+      borderColorInt = 0xFFFFFFFF.toInt(),
+      symbolColorInt = 0xFFFFFFFF.toInt(),
+      symbolKind = PinSymbolKind.PAW,
+    )
+    PostCategory.FOUND -> SolidPinSpec(
+      fillColorInt = 0xFF2E9E5B.toInt(),
+      borderColorInt = 0xFFFFFFFF.toInt(),
+      symbolColorInt = 0xFFFFFFFF.toInt(),
+      symbolKind = PinSymbolKind.PAW,
+    )
+    PostCategory.ABUSE -> SolidPinSpec(
+      fillColorInt = 0xFFFF7A1A.toInt(),
+      borderColorInt = 0xFFFFFFFF.toInt(),
+      symbolColorInt = 0xFF141110.toInt(),
+      symbolKind = PinSymbolKind.EXCLAMATION,
+    )
+  }
+}
+
+internal fun createSolidCategoryPinBitmap(
+  density: Float,
+  category: PostCategory,
+  isResolved: Boolean,
   isSelected: Boolean,
-  badgeText: String,
-): Drawable {
-  val density = context.resources.displayMetrics.density
-  val sizeDp = if (isSelected) 48f else 38f
+): Bitmap {
+  val spec = solidPinSpecFor(category, isResolved)
+  val sizeDp = if (isSelected) 46f else 38f
   val w = (sizeDp * density).toInt().coerceAtLeast(1)
-  val h = ((sizeDp * 1.25f) * density).toInt().coerceAtLeast(1)
+  val cx = w / 2f
+  val radius = w * 0.40f
+  val cy = radius + 3.5f * density
+  val tipDistance = radius * 1.52f
+  val tipY = cy + tipDistance
+  val h = (tipY + 5f * density).toInt().coerceAtLeast(1)
+
   val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
   val canvas = Canvas(bitmap)
 
-  val cx = w / 2f
-  val radius = w * 0.40f
-  val cy = radius + 3f * density
-
+  // Subtle drop shadow underneath the pin tip
   val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    color = 0x33000000
+    color = 0x36000000
+    style = Paint.Style.FILL
   }
-  canvas.drawCircle(cx, h - 4f * density, radius * 0.45f, shadowPaint)
+  canvas.drawOval(
+    cx - radius * 0.42f,
+    tipY - 1.5f * density,
+    cx + radius * 0.42f,
+    tipY + 3.2f * density,
+    shadowPaint,
+  )
 
+  // Single watertight tangent-joined teardrop pin contour (no internal overlaps or transparent gaps)
+  val cosTheta = (radius / tipDistance).coerceIn(-0.99f, 0.99f)
+  val thetaDeg = Math.toDegrees(kotlin.math.acos(cosTheta.toDouble())).toFloat()
+  val ovalRect = android.graphics.RectF(cx - radius, cy - radius, cx + radius, cy + radius)
   val pinPath = Path().apply {
-    addCircle(cx, cy, radius, Path.Direction.CW)
-    moveTo(cx - radius * 0.72f, cy + radius * 0.42f)
-    lineTo(cx, h - 4f * density)
-    lineTo(cx + radius * 0.72f, cy + radius * 0.42f)
+    arcTo(ovalRect, 90f + thetaDeg, 360f - 2f * thetaDeg, true)
+    lineTo(cx, tipY)
     close()
   }
 
   val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    color = fillColor
+    color = spec.fillColorInt
     style = Paint.Style.FILL
   }
   val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    color = strokeColor
+    color = spec.borderColorInt
     style = Paint.Style.STROKE
-    strokeWidth = (if (isSelected) 3.2f else 2.4f) * density
+    strokeJoin = Paint.Join.ROUND
+    strokeWidth = (if (isSelected) 2.8f else 2.0f) * density
   }
 
   canvas.drawPath(pinPath, fillPaint)
   canvas.drawPath(pinPath, strokePaint)
 
-  val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    color = 0xFFFFFFFF.toInt()
+  val symbolPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = spec.symbolColorInt
     style = Paint.Style.FILL
   }
-  canvas.drawCircle(cx, cy, radius * 0.56f, innerPaint)
 
-  val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    color = fillColor
-    textAlign = Paint.Align.CENTER
-    textSize = radius * 0.68f
-    isFakeBoldText = true
+  when (spec.symbolKind) {
+    PinSymbolKind.PAW -> drawPawSymbol(canvas, cx, cy, radius, symbolPaint)
+    PinSymbolKind.EXCLAMATION -> drawExclamationSymbol(canvas, cx, cy, radius, symbolPaint)
+    PinSymbolKind.CHECK -> drawCheckSymbol(canvas, cx, cy, radius, spec.symbolColorInt)
   }
-  val yOffset = (textPaint.descent() + textPaint.ascent()) / 2f
-  canvas.drawText(badgeText, cx, cy - yOffset, textPaint)
 
+  return bitmap
+}
+
+private fun drawPawSymbol(
+  canvas: Canvas,
+  cx: Float,
+  cy: Float,
+  radius: Float,
+  paint: Paint,
+) {
+  // Main palmar pad: wide rounded cushion + gentle top dome
+  val padRect = android.graphics.RectF(
+    cx - radius * 0.25f,
+    cy - radius * 0.01f,
+    cx + radius * 0.25f,
+    cy + radius * 0.34f,
+  )
+  canvas.drawOval(padRect, paint)
+  canvas.drawCircle(cx, cy + radius * 0.07f, radius * 0.145f, paint)
+
+  // Four toe beans arranged cleanly in an arc above the main pad
+  val toes = listOf(
+    Triple(-0.33f, -0.05f, -22f),
+    Triple(-0.125f, -0.27f, -8f),
+    Triple(0.125f, -0.27f, 8f),
+    Triple(0.33f, -0.05f, 22f),
+  )
+  toes.forEach { (dx, dy, angleDeg) ->
+    val tx = cx + radius * dx
+    val ty = cy + radius * dy
+    val rx = radius * if (kotlin.math.abs(dx) < 0.2f) 0.095f else 0.088f
+    val ry = radius * if (kotlin.math.abs(dx) < 0.2f) 0.135f else 0.12f
+    canvas.save()
+    canvas.rotate(angleDeg, tx, ty)
+    canvas.drawOval(tx - rx, ty - ry, tx + rx, ty + ry, paint)
+    canvas.restore()
+  }
+}
+
+private fun drawExclamationSymbol(
+  canvas: Canvas,
+  cx: Float,
+  cy: Float,
+  radius: Float,
+  paint: Paint,
+) {
+  val barHalfW = radius * 0.12f
+  val barRect = android.graphics.RectF(
+    cx - barHalfW,
+    cy - radius * 0.43f,
+    cx + barHalfW,
+    cy + radius * 0.11f,
+  )
+  canvas.drawRoundRect(barRect, barHalfW, barHalfW, paint)
+  canvas.drawCircle(cx, cy + radius * 0.32f, radius * 0.12f, paint)
+}
+
+private fun drawCheckSymbol(
+  canvas: Canvas,
+  cx: Float,
+  cy: Float,
+  radius: Float,
+  colorInt: Int,
+) {
+  val checkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = colorInt
+    style = Paint.Style.STROKE
+    strokeCap = Paint.Cap.ROUND
+    strokeJoin = Paint.Join.ROUND
+    strokeWidth = radius * 0.20f
+  }
+  val path = Path().apply {
+    moveTo(cx - radius * 0.28f, cy + radius * 0.02f)
+    lineTo(cx - radius * 0.05f, cy + radius * 0.24f)
+    lineTo(cx + radius * 0.32f, cy - radius * 0.20f)
+  }
+  canvas.drawPath(path, checkPaint)
+}
+
+private fun createPinDrawable(
+  context: Context,
+  category: PostCategory,
+  isResolved: Boolean,
+  isSelected: Boolean,
+): Drawable {
+  val bitmap = createSolidCategoryPinBitmap(
+    density = context.resources.displayMetrics.density,
+    category = category,
+    isResolved = isResolved,
+    isSelected = isSelected,
+  )
   return BitmapDrawable(context.resources, bitmap)
 }
 
@@ -359,8 +504,8 @@ fun SafePetCommunityMap(
     if (mapHolder.isDetached || cameraTarget == null) return@LaunchedEffect
     runCatching {
       map.controller.animateTo(GeoPoint(cameraTarget.latitude, cameraTarget.longitude))
-      if (map.zoomLevelDouble < 14.5) {
-        map.controller.setZoom(15.2)
+      if (map.zoomLevelDouble < DEFAULT_COMMUNITY_MAP_ZOOM) {
+        map.controller.setZoom(DEFAULT_COMMUNITY_MAP_ZOOM)
       }
     }
   }
@@ -368,7 +513,7 @@ fun SafePetCommunityMap(
   AndroidView(
     factory = { ctx ->
       createSafeMapView(ctx).apply {
-        controller.setZoom(13.8)
+        controller.setZoom(DEFAULT_COMMUNITY_MAP_ZOOM)
         val initialPoint =
           cameraTarget?.let { GeoPoint(it.latitude, it.longitude) }
             ?: userLocation?.let { GeoPoint(it.latitude, it.longitude) }
@@ -458,21 +603,13 @@ fun SafePetCommunityMap(
 
       posts.forEach { post ->
         val isSelected = post.id == selectedPostId
-        val style = categoryStyle(post.postCategory, post.isResolved)
-        val badge = when {
-          post.isResolved -> "✓"
-          post.postCategory == PostCategory.LOST -> "?"
-          post.postCategory == PostCategory.FOUND -> "♥"
-          else -> "!"
-        }
         val cacheKey = "${post.postCategory.key}_${post.isResolved}_$isSelected"
         val pinIcon = pinDrawableCache.getOrPut(cacheKey) {
           createPinDrawable(
             context = context,
-            fillColor = style.pinColorInt,
-            strokeColor = style.pinStrokeColorInt,
+            category = post.postCategory,
+            isResolved = post.isResolved,
             isSelected = isSelected,
-            badgeText = badge,
           )
         }
         val marker = Marker(map).apply {

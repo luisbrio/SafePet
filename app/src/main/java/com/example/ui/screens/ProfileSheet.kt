@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,6 +31,7 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -39,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,11 +53,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.model.PetPost
 import com.example.data.model.UserProfile
 import com.example.ui.components.CategoryPill
@@ -66,6 +79,8 @@ import com.example.ui.theme.EspressoInk
 import com.example.ui.theme.SoftClayOutline
 import com.example.ui.theme.WarmBlushSurface
 import com.example.ui.theme.WarmTaupe
+import com.example.util.CompanionPet
+import kotlin.math.roundToInt
 
 @Composable
 fun ProfileSheet(
@@ -82,6 +97,8 @@ fun ProfileSheet(
   blockedCount: Int = 0,
   onOpenBlockedUsers: (() -> Unit)? = null,
   onOpenTerms: (() -> Unit)? = null,
+  selectedCompanion: CompanionPet = CompanionPet.CAT,
+  onSelectCompanion: (CompanionPet) -> Unit = {},
 ) {
   BackHandler { onDismiss() }
 
@@ -129,7 +146,8 @@ fun ProfileSheet(
         modifier = Modifier
           .weight(1f)
           .fillMaxWidth()
-          .padding(horizontal = 20.dp),
+          .padding(horizontal = 20.dp)
+          .testTag("profile_lazy_column"),
         verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
         item {
@@ -223,6 +241,13 @@ fun ProfileSheet(
               }
             }
           }
+        }
+
+        item {
+          CompanionPetSelectorCard(
+            selectedCompanion = selectedCompanion,
+            onSelectCompanion = onSelectCompanion,
+          )
         }
 
         if (onOpenMessages != null) {
@@ -452,6 +477,128 @@ fun ProfileSheet(
         }
 
         item { Spacer(modifier = Modifier.height(12.dp)) }
+      }
+    }
+  }
+}
+
+@Composable
+private fun CompanionPetSelectorCard(
+  selectedCompanion: CompanionPet,
+  onSelectCompanion: (CompanionPet) -> Unit,
+) {
+  val catSheet = ImageBitmap.imageResource(id = R.drawable.cat_companion_sheet)
+  val dogSheet = ImageBitmap.imageResource(id = R.drawable.dog_companion_sheet)
+
+  Surface(
+    color = Color.White,
+    shape = RoundedCornerShape(20.dp),
+    border = BorderStroke(1.dp, SoftClayOutline),
+    modifier = Modifier
+      .fillMaxWidth()
+      .testTag("companion_selector_card"),
+  ) {
+    Column(
+      modifier = Modifier.padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+          text = "Mascota compañera",
+          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+          color = EspressoInk,
+        )
+        Text(
+          text = "Elige quién te acompaña caminando sobre la barra inferior",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        CompanionPet.entries.forEach { pet ->
+          val selected = pet == selectedCompanion
+          Surface(
+            color = if (selected) CoralPastelContainer else WarmBlushSurface.copy(alpha = 0.55f),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(
+              width = if (selected) 1.5.dp else 1.dp,
+              color = if (selected) CoralPrimary else SoftClayOutline,
+            ),
+            modifier = Modifier
+              .weight(1f)
+              .minimumInteractiveComponentSize()
+              .clip(RoundedCornerShape(16.dp))
+              .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = { onSelectCompanion(pet) },
+              )
+              .testTag("companion_option_${pet.key}"),
+          ) {
+            Column(
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+              modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+            ) {
+              when (pet) {
+                CompanionPet.CAT -> {
+                  Canvas(modifier = Modifier.size(28.dp)) {
+                    val cw = catSheet.width / 6
+                    val ch = catSheet.height / 7
+                    drawImage(
+                      image = catSheet,
+                      srcOffset = IntOffset(5 * cw, 5 * ch),
+                      srcSize = IntSize(cw, ch),
+                      dstOffset = IntOffset.Zero,
+                      dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                      filterQuality = FilterQuality.None,
+                    )
+                  }
+                }
+                CompanionPet.DOG -> {
+                  Canvas(modifier = Modifier.size(28.dp)) {
+                    val cw = dogSheet.width / 6
+                    val ch = dogSheet.height / 10
+                    drawImage(
+                      image = dogSheet,
+                      srcOffset = IntOffset(3 * cw, 3 * ch),
+                      srcSize = IntSize(cw, ch),
+                      dstOffset = IntOffset.Zero,
+                      dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                      filterQuality = FilterQuality.None,
+                    )
+                  }
+                }
+                CompanionPet.NONE -> {
+                  Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(28.dp),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.VisibilityOff,
+                      contentDescription = null,
+                      tint = if (selected) CoralDeepInk else WarmTaupe,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  }
+                }
+              }
+
+              Text(
+                text = pet.label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                  fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                ),
+                color = if (selected) CoralDeepInk else EspressoInk,
+                maxLines = 1,
+              )
+            }
+          }
+        }
       }
     }
   }

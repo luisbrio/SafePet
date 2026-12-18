@@ -11,4 +11,6 @@
     <string name="action_mark_resolved">Marcar como resuelto</string>
     <string name="action_delete_post">Eliminar</string>
     <string name="action_sign_out">Cerrar sesión</string>
+    <string name="cat_companion_content_description">Gatito compañero de SafePet, toca o desliza para acariciar</string>
+    <string name="dog_companion_content_description">Perrito compañero de SafePet, toca o desliza para acariciar</string>
 </resources>

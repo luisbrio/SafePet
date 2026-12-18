@@ -8,6 +8,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -41,6 +44,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -101,6 +105,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -155,6 +162,8 @@ import com.example.ui.viewmodel.AdoptionViewModel
 import com.example.ui.viewmodel.DirectChatViewModel
 import com.example.ui.viewmodel.SafePetViewModel
 import com.example.ui.viewmodel.UiState
+import com.example.util.CompanionPet
+import com.example.util.CompanionPreferences
 import com.example.util.GeoPointData
 import com.example.util.LocationHelper
 import com.example.util.MediaHelper
@@ -162,6 +171,7 @@ import com.example.util.NearbyNotificationManager
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
 
 private enum class MainTab {
   MAP,
@@ -279,12 +289,17 @@ fun MainFeatureScreen(
   var pendingPublishSheet by remember { mutableStateOf<ActiveOverlaySheet?>(null) }
 
   val snackbarHostState = remember { SnackbarHostState() }
+  val selectedCompanion by CompanionPreferences.companionPetFlow(context)
+    .collectAsStateWithLifecycle(initialValue = CompanionPet.CAT)
   val tuxedoCatController = rememberTuxedoCatController()
-  val isCatCompanionVisible = activeSheet == ActiveOverlaySheet.NONE && currentTab != MainTab.MESSAGES
+  val isCatCompanionVisible = activeSheet == ActiveOverlaySheet.NONE &&
+    currentTab != MainTab.MESSAGES &&
+    selectedCompanion != CompanionPet.NONE
 
   TuxedoCatBehaviorEffect(
     controller = tuxedoCatController,
     enabled = isCatCompanionVisible,
+    pet = selectedCompanion,
   )
 
   var catInitialized by remember { mutableStateOf(false) }
@@ -749,11 +764,23 @@ fun MainFeatureScreen(
                 MapCategoryFilterChipsRow(
                   selectedCategoryFilter = uiState.selectedCategoryFilter,
                   showResolvedPosts = uiState.showResolvedPosts,
-                  showVetClinics = uiState.showVetClinics,
                   onSelectCategory = { viewModel.setCategoryFilter(it) },
                   onToggleResolved = { viewModel.toggleShowResolved() },
-                  onToggleVetClinics = { viewModel.toggleShowVetClinics() },
                 )
+
+                if (!uiState.isListMode) {
+                  Box(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .padding(horizontal = 14.dp),
+                  ) {
+                    VetClinicsFloatingTogglePill(
+                      showVetClinics = uiState.showVetClinics,
+                      onToggleVetClinics = { viewModel.toggleShowVetClinics() },
+                      modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                  }
+                }
               }
             }
           }
@@ -783,6 +810,7 @@ fun MainFeatureScreen(
               onOpenAlerts = { activeSheet = ActiveOverlaySheet.ALERTS },
               onOpenProfile = { activeSheet = ActiveOverlaySheet.PROFILE },
               catController = if (isCatCompanionVisible) tuxedoCatController else null,
+              companionPet = selectedCompanion,
               modifier = Modifier.align(Alignment.BottomCenter),
             )
           } else if (useNavigationRail && isCatCompanionVisible) {
@@ -796,10 +824,12 @@ fun MainFeatureScreen(
               TuxedoCatOverlaySlot(
                 controller = tuxedoCatController,
                 layer = TuxedoCatLayer.BEHIND_UX,
+                pet = selectedCompanion,
               )
               TuxedoCatOverlaySlot(
                 controller = tuxedoCatController,
                 layer = TuxedoCatLayer.ON_TOP_UX,
+                pet = selectedCompanion,
               )
             }
           }
@@ -991,6 +1021,12 @@ fun MainFeatureScreen(
           blockedCount = directUiState.blockedUsers.size,
           onOpenBlockedUsers = { showBlockedUsersDialog = true },
           onOpenTerms = { activeSheet = ActiveOverlaySheet.LEGAL_TERMS },
+          selectedCompanion = selectedCompanion,
+          onSelectCompanion = { chosenPet ->
+            scope.launch {
+              CompanionPreferences.setCompanionPet(context, chosenPet)
+            }
+          },
         )
       }
 
@@ -1503,10 +1539,8 @@ private fun TopModeTabSegment(
 private fun MapCategoryFilterChipsRow(
   selectedCategoryFilter: PostCategory?,
   showResolvedPosts: Boolean,
-  showVetClinics: Boolean,
   onSelectCategory: (PostCategory?) -> Unit,
   onToggleResolved: () -> Unit,
-  onToggleVetClinics: () -> Unit,
 ) {
   Row(
     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1626,13 +1660,58 @@ private fun MapCategoryFilterChipsRow(
       ),
       elevation = FilterChipDefaults.filterChipElevation(elevation = 3.dp),
     )
+  }
+}
 
-    FilterChip(
-      selected = showVetClinics,
-      onClick = onToggleVetClinics,
+@Composable
+private fun VetClinicsFloatingTogglePill(
+  showVetClinics: Boolean,
+  onToggleVetClinics: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val trackColor by animateColorAsState(
+    targetValue = if (showVetClinics) Color(0xFFD93025) else Color(0xFFCFC6BE),
+    label = "vet_toggle_track_color",
+  )
+  val thumbOffset by animateDpAsState(
+    targetValue = if (showVetClinics) 14.dp else 0.dp,
+    animationSpec = spring(),
+    label = "vet_toggle_thumb_offset",
+  )
+
+  Box(
+    contentAlignment = Alignment.Center,
+    modifier = modifier
+      .minimumInteractiveComponentSize()
+      .clip(RoundedCornerShape(50))
+      .toggleable(
+        value = showVetClinics,
+        role = Role.Switch,
+        onValueChange = { onToggleVetClinics() },
+      )
+      .semantics {
+        contentDescription = "Mostrar u ocultar clínicas veterinarias"
+      }
+      .testTag("vet_clinics_toggle"),
+  ) {
+    Surface(
+      color = Color.White.copy(alpha = 0.96f),
       shape = RoundedCornerShape(50),
-      label = { Text("Veterinarias") },
-      leadingIcon = {
+      shadowElevation = 4.dp,
+      border = BorderStroke(
+        width = 1.dp,
+        color = if (showVetClinics) {
+          Color(0xFFD93025).copy(alpha = 0.42f)
+        } else {
+          SoftClayOutline.copy(alpha = 0.75f)
+        },
+      ),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(start = 8.dp, end = 7.dp, top = 5.dp, bottom = 5.dp),
+      ) {
         Surface(
           color = Color.White,
           shape = CircleShape,
@@ -1648,22 +1727,34 @@ private fun MapCategoryFilterChipsRow(
             )
           }
         }
-      },
-      colors = FilterChipDefaults.filterChipColors(
-        containerColor = Color.White.copy(alpha = 0.96f),
-        labelColor = EspressoInk,
-        selectedContainerColor = Color.White,
-        selectedLabelColor = Color(0xFFB3261E),
-      ),
-      border = FilterChipDefaults.filterChipBorder(
-        enabled = true,
-        selected = showVetClinics,
-        borderColor = SoftClayOutline.copy(alpha = 0.7f),
-        selectedBorderColor = Color(0xFFD93025).copy(alpha = 0.45f),
-      ),
-      elevation = FilterChipDefaults.filterChipElevation(elevation = 3.dp),
-      modifier = Modifier.testTag("filter_vet_clinics_chip"),
-    )
+        Text(
+          text = "VETS",
+          style = MaterialTheme.typography.labelMedium.copy(
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 11.5.sp,
+            letterSpacing = 0.5.sp,
+          ),
+          color = if (showVetClinics) Color(0xFFB3261E) else EspressoInk.copy(alpha = 0.72f),
+        )
+        Box(
+          contentAlignment = Alignment.CenterStart,
+          modifier = Modifier
+            .size(width = 32.dp, height = 18.dp)
+            .clip(RoundedCornerShape(50))
+            .background(trackColor)
+            .padding(2.dp),
+        ) {
+          Surface(
+            color = Color.White,
+            shape = CircleShape,
+            shadowElevation = 1.5.dp,
+            modifier = Modifier
+              .offset(x = thumbOffset)
+              .size(14.dp),
+          ) {}
+        }
+      }
+    }
   }
 }
 
@@ -1678,6 +1769,7 @@ private fun SafePetBottomNavBar(
   onOpenAlerts: () -> Unit,
   onOpenProfile: () -> Unit,
   catController: TuxedoCatController? = null,
+  companionPet: CompanionPet = CompanionPet.CAT,
   modifier: Modifier = Modifier,
 ) {
   Box(
@@ -1696,9 +1788,10 @@ private fun SafePetBottomNavBar(
         TuxedoCatOverlaySlot(
           controller = catController,
           layer = TuxedoCatLayer.BEHIND_UX,
+          pet = companionPet,
           modifier = Modifier
             .align(Alignment.TopCenter)
-            .offset(y = (-60).dp),
+            .offset(y = (-62).dp),
         )
       }
 
@@ -1815,9 +1908,10 @@ private fun SafePetBottomNavBar(
         TuxedoCatOverlaySlot(
           controller = catController,
           layer = TuxedoCatLayer.ON_TOP_UX,
+          pet = companionPet,
           modifier = Modifier
             .align(Alignment.TopCenter)
-            .offset(y = (-60).dp),
+            .offset(y = (-62).dp),
         )
       }
     }

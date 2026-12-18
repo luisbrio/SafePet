@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,6 +15,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -25,15 +28,21 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.AnimalType
 import com.example.data.model.PetPost
 import com.example.data.model.PostCategory
+import com.example.ui.components.DEFAULT_COMMUNITY_MAP_ZOOM
 import com.example.ui.components.InteractivePinPickerMap
+import com.example.ui.components.PinSymbolKind
 import com.example.ui.components.SafePetCommunityMap
 import com.example.ui.components.SafeRegisterReceiver
+import com.example.ui.components.createSolidCategoryPinBitmap
+import com.example.ui.components.solidPinSpecFor
 import com.example.ui.screens.MainFeatureScreen
 import com.example.ui.theme.SafePetTheme
 import com.example.util.GeoPointData
@@ -209,10 +218,21 @@ class MapScreenStartupTest {
     composeRule.onNodeWithTag("nav_tab_adoption").assertIsDisplayed()
     composeRule.onNodeWithTag("profile_button").assertIsDisplayed()
 
-    // Filter pills underneath header
+    // Filter pills underneath header + dedicated always-visible VETS toggle pill below them
     composeRule.onNodeWithTag("filter_chip_all").assertIsDisplayed()
     composeRule.onNodeWithTag("filter_chip_lost").assertIsDisplayed()
     composeRule.onNodeWithTag("filter_chip_found").assertIsDisplayed()
+    composeRule.onNodeWithTag("filter_vet_clinics_chip").assertDoesNotExist()
+    composeRule.onNodeWithTag("vet_clinics_toggle").assertIsDisplayed().assertIsOn()
+    composeRule.onNodeWithText("VETS").assertIsDisplayed()
+
+    // Tapping the VETS toggle switches clinic visibility OFF and back ON cleanly
+    composeRule.onNodeWithTag("vet_clinics_toggle").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("vet_clinics_toggle").assertIsOff()
+    composeRule.onNodeWithTag("vet_clinics_toggle").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("vet_clinics_toggle").assertIsOn()
 
     // Bottom map overlays above bar
     composeRule.onNodeWithTag("active_posts_count_pill").assertIsDisplayed()
@@ -240,6 +260,7 @@ class MapScreenStartupTest {
     composeRule.onNodeWithTag("toggle_list_map_button").performClick()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("active_posts_count_pill").assertDoesNotExist()
+    composeRule.onNodeWithTag("vet_clinics_toggle").assertDoesNotExist()
   }
 
   @Test
@@ -1408,36 +1429,93 @@ class MapScreenStartupTest {
   }
 
   @Test
-  fun tuxedoCatSprites_allFramesHaveConsistent14x16PixelGridAndTuxedoPalette() {
-    val frames = com.example.ui.components.TuxedoCatSprites.ALL_FRAMES
-    org.junit.Assert.assertTrue(frames.size >= 11)
-    frames.forEachIndexed { idx, frame ->
-      assertEquals("Frame $idx should have 14 rows", 14, frame.size)
-      frame.forEachIndexed { rowIdx, row ->
-        assertEquals("Frame $idx row $rowIdx should have 16 cols", 16, row.length)
-        row.forEach { ch ->
-          if (ch != '.') {
-            org.junit.Assert.assertNotNull(
-              "Palette color missing for char '$ch' in frame $idx",
-              com.example.ui.components.TuxedoCatSprites.paletteColor(ch),
-            )
-          }
-        }
-      }
+  fun tuxedoCatSprites_spriteSheetResourceAndCellMappingAreValid() {
+    val ctx = ApplicationProvider.getApplicationContext<Context>()
+    val bmp = android.graphics.BitmapFactory.decodeResource(ctx.resources, com.example.R.drawable.cat_companion_sheet)
+    org.junit.Assert.assertNotNull(bmp)
+    assertEquals(0, bmp.width % com.example.ui.components.TuxedoCatSprites.SHEET_COLS)
+    assertEquals(0, bmp.height % com.example.ui.components.TuxedoCatSprites.SHEET_ROWS)
+    assertEquals(7, com.example.ui.components.TuxedoCatSprites.SHEET_ROWS)
+
+    // Walking: 6 frames on row 0
+    for (tick in 0 until 6) {
+      val cell = com.example.ui.components.TuxedoCatSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.WALKING,
+        tick,
+      )
+      assertEquals(0, cell.row)
+      assertEquals(tick, cell.col)
     }
 
-    assertEquals(
-      com.example.ui.components.TuxedoCatSprites.SLEEP_1,
-      com.example.ui.components.TuxedoCatSprites.frameFor(com.example.ui.components.TuxedoCatAction.SLEEPING, 0),
+    // Jumping: 6 progressive frames on row 1
+    val jumpCols = listOf(0.05f, 0.25f, 0.45f, 0.65f, 0.85f, 0.96f).map { prog ->
+      com.example.ui.components.TuxedoCatSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.JUMPING,
+        tick = 0,
+        jumpProgress = prog,
+      )
+    }
+    assertEquals(listOf(0, 1, 2, 3, 4, 5), jumpCols.map { it.col })
+    org.junit.Assert.assertTrue(jumpCols.all { it.row == 1 })
+
+    // Sleeping: fixed 3 consistent left-facing frames on row 2
+    val sleepCols = listOf(0, 4, 8, 12).map { t ->
+      com.example.ui.components.TuxedoCatSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.SLEEPING,
+        tick = t,
+      )
+    }
+    assertEquals(listOf(0, 1, 2, 0), sleepCols.map { it.col })
+    org.junit.Assert.assertTrue(sleepCols.all { it.row == 2 })
+
+    // Petted: 6 frames on row 3
+    for (tick in 0 until 6) {
+      val cell = com.example.ui.components.TuxedoCatSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.PETTED_HAPPY,
+        tick,
+      )
+      assertEquals(3, cell.row)
+      assertEquals(tick, cell.col)
+    }
+
+    // Grabbed: 6 dangling scruff-held frames on row 4
+    for (tick in 0 until 6) {
+      val cell = com.example.ui.components.TuxedoCatSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.GRABBED,
+        tick,
+      )
+      assertEquals(4, cell.row)
+      assertEquals(tick, cell.col)
+    }
+
+    // Falling uses frame 0 of row 5; Landing uses frames 1..5 of row 5
+    val fallCell = com.example.ui.components.TuxedoCatSprites.cellFor(
+      com.example.ui.components.TuxedoCatAction.FALLING,
+      tick = 3,
     )
-    assertEquals(
-      com.example.ui.components.TuxedoCatSprites.PEEK_BEHIND,
-      com.example.ui.components.TuxedoCatSprites.frameFor(com.example.ui.components.TuxedoCatAction.PEEKING, 0),
-    )
-    assertEquals(
-      com.example.ui.components.TuxedoCatSprites.JUMP,
-      com.example.ui.components.TuxedoCatSprites.frameFor(com.example.ui.components.TuxedoCatAction.JUMPING, 0),
-    )
+    assertEquals(5, fallCell.row)
+    assertEquals(0, fallCell.col)
+
+    for (landCol in 1..5) {
+      val landCell = com.example.ui.components.TuxedoCatSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.LANDING,
+        tick = 0,
+        landingCol = landCol,
+      )
+      assertEquals(5, landCell.row)
+      assertEquals(landCol, landCell.col)
+    }
+
+    // Grooming: 6 licking & face-washing frames on row 6
+    for (groomCol in 0..5) {
+      val groomCell = com.example.ui.components.TuxedoCatSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.GROOMING,
+        tick = 0,
+        groomingCol = groomCol,
+      )
+      assertEquals(6, groomCell.row)
+      assertEquals(groomCol, groomCell.col)
+    }
   }
 
   @Test
@@ -1472,7 +1550,7 @@ class MapScreenStartupTest {
     assertEquals(com.example.ui.components.TuxedoCatAction.SLEEPING, controller.action)
     assertEquals(0, controller.heartBurstNonce)
 
-    // Petting the tuxedo cat triggers happy state + floating hearts burst
+    // Petting the cat triggers happy state + floating hearts burst
     composeRule.onNodeWithTag("tuxedo_cat_companion").assertIsDisplayed().performClick()
     composeRule.waitForIdle()
     assertEquals(com.example.ui.components.TuxedoCatAction.PETTED_HAPPY, controller.action)
@@ -1485,5 +1563,430 @@ class MapScreenStartupTest {
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("tuxedo_cat_companion").assertDoesNotExist()
     composeRule.onNodeWithTag("tuxedo_cat_companion_behind").assertIsDisplayed()
+  }
+
+  @Test
+  fun tuxedoCatOverlaySlot_dragGrabFallAndLandingTransitionsWorkProperly() {
+    val controller = com.example.ui.components.TuxedoCatController(
+      initialAction = com.example.ui.components.TuxedoCatAction.SLEEPING,
+      initialXFraction = 0.16f,
+      initialBehindUx = false,
+    )
+
+    composeRule.setContent {
+      SafePetTheme {
+        com.example.ui.components.TuxedoCatBehaviorEffect(
+          controller = controller,
+          enabled = true,
+        )
+        androidx.compose.foundation.layout.Box(
+          modifier = androidx.compose.ui.Modifier.size(width = 400.dp, height = 500.dp),
+        ) {
+          com.example.ui.components.TuxedoCatOverlaySlot(
+            controller = controller,
+            layer = com.example.ui.components.TuxedoCatLayer.BEHIND_UX,
+            modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+          )
+          com.example.ui.components.TuxedoCatOverlaySlot(
+            controller = controller,
+            layer = com.example.ui.components.TuxedoCatLayer.ON_TOP_UX,
+            modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+          )
+        }
+      }
+    }
+
+    composeRule.waitForIdle()
+    // Drag upwards by 160px without releasing yet -> should enter GRABBED state and lift off bar
+    composeRule.onNodeWithTag("tuxedo_cat_companion").performTouchInput {
+      down(center)
+      moveBy(androidx.compose.ui.geometry.Offset(36f, -160f))
+    }
+    composeRule.waitForIdle()
+    assertEquals(com.example.ui.components.TuxedoCatAction.GRABBED, controller.action)
+    org.junit.Assert.assertTrue(controller.isDragging)
+    org.junit.Assert.assertTrue(controller.yOffsetDpAnim.value < -30f)
+
+    // Release -> transitions into FALLING, then LANDING, and settles back onto bar (y == 0)
+    composeRule.onNodeWithTag("tuxedo_cat_companion").performTouchInput {
+      up()
+    }
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+      !controller.isDragging &&
+        controller.yOffsetDpAnim.value == 0f &&
+        (controller.action == com.example.ui.components.TuxedoCatAction.LANDING ||
+          controller.action == com.example.ui.components.TuxedoCatAction.SITTING ||
+          controller.action == com.example.ui.components.TuxedoCatAction.SLEEPING)
+    }
+    org.junit.Assert.assertFalse(controller.isDragging)
+    assertEquals(0f, controller.yOffsetDpAnim.value, 0.5f)
+  }
+
+  @Test
+  fun tuxedoCatOverlaySlot_hiddenOffscreenAndBehindPeekVisibilityTest() {
+    var actionState by mutableStateOf(com.example.ui.components.TuxedoCatAction.PEEKING)
+    var behindUx by mutableStateOf(true)
+    var xFraction by mutableStateOf(0.16f)
+
+    lateinit var controller: com.example.ui.components.TuxedoCatController
+
+    composeRule.setContent {
+      SafePetTheme {
+        controller = androidx.compose.runtime.remember(actionState, behindUx, xFraction) {
+          com.example.ui.components.TuxedoCatController(
+            initialAction = actionState,
+            initialXFraction = xFraction,
+            initialBehindUx = behindUx,
+          )
+        }
+        androidx.compose.foundation.layout.Box {
+          com.example.ui.components.TuxedoCatOverlaySlot(
+            controller = controller,
+            layer = com.example.ui.components.TuxedoCatLayer.BEHIND_UX,
+          )
+          com.example.ui.components.TuxedoCatOverlaySlot(
+            controller = controller,
+            layer = com.example.ui.components.TuxedoCatLayer.ON_TOP_UX,
+          )
+        }
+      }
+    }
+
+    composeRule.waitForIdle()
+    // Behind-bar peek stays gently tucked at 5dp so head/ears remain visible above the bar
+    assertEquals(5f, controller.yOffsetDpAnim.value, 0.1f)
+    composeRule.onNodeWithTag("tuxedo_cat_companion").assertIsDisplayed()
+    composeRule.onNodeWithTag("tuxedo_cat_companion_behind").assertIsDisplayed()
+
+    // While leaping past screen edge during cartoon edge-wrap, touch hitbox stays off
+    behindUx = false
+    actionState = com.example.ui.components.TuxedoCatAction.JUMPING
+    xFraction = 1.24f
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("tuxedo_cat_companion").assertDoesNotExist()
+    assertEquals(1, composeRule.onAllNodesWithTag("tuxedo_cat_companion_behind").fetchSemanticsNodes().size)
+
+    // While hidden offscreen during 30s break, neither sprite nor touch node renders
+    actionState = com.example.ui.components.TuxedoCatAction.HIDDEN_OFFSCREEN
+    xFraction = 0.16f
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("tuxedo_cat_companion").assertDoesNotExist()
+    composeRule.onNodeWithTag("tuxedo_cat_companion_behind").assertDoesNotExist()
+  }
+
+  @Test
+  fun tuxedoCatController_autonomousLandingDoesNotBlockLoopAndReleaseCleansUpDropState() {
+    val controller = com.example.ui.components.TuxedoCatController(
+      initialAction = com.example.ui.components.TuxedoCatAction.LANDING,
+      initialXFraction = 0.14f,
+      initialBehindUx = false,
+    )
+    // Autonomous edge-wrap / comeback LANDING must never mark the controller busy with user
+    org.junit.Assert.assertFalse(controller.isBusyWithUser)
+
+    // Petting remains responsive during autonomous LANDING
+    controller.petCat()
+    assertEquals(com.example.ui.components.TuxedoCatAction.PETTED_HAPPY, controller.action)
+    org.junit.Assert.assertTrue(controller.isBusyWithUser)
+
+    // Grabbing overrides pet state cleanly, and releasing activates user drop until settled
+    controller.startGrab()
+    assertEquals(com.example.ui.components.TuxedoCatAction.GRABBED, controller.action)
+    org.junit.Assert.assertTrue(controller.isDragging)
+    org.junit.Assert.assertFalse(controller.isUserDropActive)
+    org.junit.Assert.assertTrue(controller.isBusyWithUser)
+
+    controller.releaseFromGrab()
+    assertEquals(com.example.ui.components.TuxedoCatAction.FALLING, controller.action)
+    org.junit.Assert.assertFalse(controller.isDragging)
+    org.junit.Assert.assertTrue(controller.isUserDropActive)
+    org.junit.Assert.assertTrue(controller.isBusyWithUser)
+  }
+
+  @Test
+  fun tuxedoCatController_groomingDoesNotBlockLoopAndSupportsPetOrGrab() {
+    val controller = com.example.ui.components.TuxedoCatController(
+      initialAction = com.example.ui.components.TuxedoCatAction.GROOMING,
+      initialXFraction = 0.27f,
+      initialBehindUx = false,
+    )
+    org.junit.Assert.assertFalse(controller.isBusyWithUser)
+
+    controller.petCat()
+    assertEquals(com.example.ui.components.TuxedoCatAction.PETTED_HAPPY, controller.action)
+    org.junit.Assert.assertTrue(controller.isBusyWithUser)
+
+    val grabController = com.example.ui.components.TuxedoCatController(
+      initialAction = com.example.ui.components.TuxedoCatAction.GROOMING,
+      initialXFraction = 0.73f,
+      initialBehindUx = false,
+    )
+    grabController.startGrab()
+    assertEquals(com.example.ui.components.TuxedoCatAction.GRABBED, grabController.action)
+    org.junit.Assert.assertTrue(grabController.isBusyWithUser)
+  }
+
+  @Test
+  fun safePetCommunityMap_usesCloserDefaultZoomAndSolidPinsWithoutTransparentGaps() {
+    assertEquals(16.5, DEFAULT_COMMUNITY_MAP_ZOOM, 0.01)
+
+    val lostSpec = solidPinSpecFor(PostCategory.LOST, isResolved = false)
+    assertEquals(0xFFE53935.toInt(), lostSpec.fillColorInt)
+    assertEquals(0xFFFFFFFF.toInt(), lostSpec.symbolColorInt)
+    assertEquals(PinSymbolKind.PAW, lostSpec.symbolKind)
+
+    val foundSpec = solidPinSpecFor(PostCategory.FOUND, isResolved = false)
+    assertEquals(0xFF2E9E5B.toInt(), foundSpec.fillColorInt)
+    assertEquals(0xFFFFFFFF.toInt(), foundSpec.symbolColorInt)
+    assertEquals(PinSymbolKind.PAW, foundSpec.symbolKind)
+
+    val abuseSpec = solidPinSpecFor(PostCategory.ABUSE, isResolved = false)
+    assertEquals(0xFFFF7A1A.toInt(), abuseSpec.fillColorInt)
+    assertEquals(0xFF141110.toInt(), abuseSpec.symbolColorInt)
+    assertEquals(PinSymbolKind.EXCLAMATION, abuseSpec.symbolKind)
+
+    val resolvedSpec = solidPinSpecFor(PostCategory.LOST, isResolved = true)
+    assertEquals(0xFF8A74B8.toInt(), resolvedSpec.fillColorInt)
+    assertEquals(0xFFFFFFFF.toInt(), resolvedSpec.symbolColorInt)
+    assertEquals(PinSymbolKind.CHECK, resolvedSpec.symbolKind)
+
+    // Verify rendered ARGB_8888 pin bitmaps have valid non-zero teardrop dimensions and larger selected scale
+    listOf(
+      PostCategory.LOST to false,
+      PostCategory.FOUND to false,
+      PostCategory.ABUSE to false,
+      PostCategory.LOST to true,
+    ).forEach { (category, resolved) ->
+      val normalBmp = createSolidCategoryPinBitmap(
+        density = 2f,
+        category = category,
+        isResolved = resolved,
+        isSelected = false,
+      )
+      val selectedBmp = createSolidCategoryPinBitmap(
+        density = 2f,
+        category = category,
+        isResolved = resolved,
+        isSelected = true,
+      )
+      org.junit.Assert.assertTrue(normalBmp.width > 0 && normalBmp.height > normalBmp.width)
+      org.junit.Assert.assertTrue(selectedBmp.width > normalBmp.width)
+      org.junit.Assert.assertTrue(selectedBmp.height > normalBmp.height)
+      assertEquals(android.graphics.Bitmap.Config.ARGB_8888, normalBmp.config)
+    }
+  }
+
+  @Test
+  fun dogCompanionSprites_spriteSheetResourceAnd10RowMappingAreValid() {
+    val ctx = ApplicationProvider.getApplicationContext<Context>()
+    val bmp = android.graphics.BitmapFactory.decodeResource(ctx.resources, com.example.R.drawable.dog_companion_sheet)
+    org.junit.Assert.assertNotNull(bmp)
+    assertEquals(0, bmp.width % com.example.ui.components.DogCompanionSprites.SHEET_COLS)
+    assertEquals(0, bmp.height % com.example.ui.components.DogCompanionSprites.SHEET_ROWS)
+    assertEquals(10, com.example.ui.components.DogCompanionSprites.SHEET_ROWS)
+
+    // Row 0: Running (used for bounding leaps/jumps)
+    val jumpCols = listOf(0.05f, 0.25f, 0.45f, 0.60f, 0.78f, 0.96f).map { p ->
+      com.example.ui.components.DogCompanionSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.JUMPING,
+        tick = 0,
+        jumpProgress = p,
+      )
+    }
+    assertEquals(listOf(0, 1, 2, 3, 4, 5), jumpCols.map { it.col })
+    org.junit.Assert.assertTrue(jumpCols.all { it.row == 0 })
+
+    // Row 1: Walking
+    for (tick in 0 until 6) {
+      val cell = com.example.ui.components.DogCompanionSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.WALKING,
+        tick = tick,
+      )
+      assertEquals(1, cell.row)
+      assertEquals(tick, cell.col)
+    }
+
+    // Row 2: Standing & tail wagging (petted & behind-bar peek)
+    for (tick in 0 until 5) {
+      val wagCell = com.example.ui.components.DogCompanionSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.PETTED_HAPPY,
+        tick = tick,
+      )
+      assertEquals(2, wagCell.row)
+      assertEquals(tick, wagCell.col)
+    }
+
+    // Row 3: Sitting
+    val sitCell = com.example.ui.components.DogCompanionSprites.cellFor(
+      com.example.ui.components.TuxedoCatAction.SITTING,
+      tick = 4,
+    )
+    assertEquals(3, sitCell.row)
+    assertEquals(3, sitCell.col)
+
+    // Row 4: Laying down (0..3) & Sleeping (4..5)
+    for (col in 0..3) {
+      val layCell = com.example.ui.components.DogCompanionSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.LAYING_DOWN,
+        tick = 0,
+        specialCol = col,
+      )
+      assertEquals(4, layCell.row)
+      assertEquals(col, layCell.col)
+    }
+    val sleepCellA = com.example.ui.components.DogCompanionSprites.cellFor(
+      com.example.ui.components.TuxedoCatAction.SLEEPING,
+      tick = 0,
+    )
+    val sleepCellB = com.example.ui.components.DogCompanionSprites.cellFor(
+      com.example.ui.components.TuxedoCatAction.SLEEPING,
+      tick = 5,
+    )
+    assertEquals(4, sleepCellA.row)
+    assertEquals(4, sleepCellA.col)
+    assertEquals(4, sleepCellB.row)
+    assertEquals(5, sleepCellB.col)
+
+    // Row 5: Scratching (0..4)
+    for (col in 0..4) {
+      val scratchCell = com.example.ui.components.DogCompanionSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.SCRATCHING,
+        tick = 0,
+        specialCol = col,
+      )
+      assertEquals(5, scratchCell.row)
+      assertEquals(col, scratchCell.col)
+    }
+
+    // Row 6: Digging up bone (0..5)
+    for (col in 0..5) {
+      val digCell = com.example.ui.components.DogCompanionSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.DIGGING_BONE,
+        tick = 0,
+        specialCol = col,
+      )
+      assertEquals(6, digCell.row)
+      assertEquals(col, digCell.col)
+    }
+
+    // Row 7: Grabbed / lifted dangling frames (1..3)
+    val grabCell = com.example.ui.components.DogCompanionSprites.cellFor(
+      com.example.ui.components.TuxedoCatAction.GRABBED,
+      tick = 0,
+    )
+    assertEquals(7, grabCell.row)
+    org.junit.Assert.assertTrue(grabCell.col in 1..3)
+
+    // Row 8: Balloon float falling (0..5)
+    for (tick in 0 until 6) {
+      val balloonCell = com.example.ui.components.DogCompanionSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.FALLING,
+        tick = tick,
+      )
+      assertEquals(8, balloonCell.row)
+      assertEquals(tick, balloonCell.col)
+    }
+
+    // Row 9: POP & landing (0..5)
+    for (col in 0..5) {
+      val popCell = com.example.ui.components.DogCompanionSprites.cellFor(
+        com.example.ui.components.TuxedoCatAction.LANDING,
+        tick = 0,
+        landingCol = col,
+      )
+      assertEquals(9, popCell.row)
+      assertEquals(col, popCell.col)
+    }
+  }
+
+  @Test
+  fun profileSheet_companionSelectorPersistsSelection() = runTest {
+    val ctx = ApplicationProvider.getApplicationContext<Context>()
+    com.example.util.CompanionPreferences.setCompanionPet(ctx, com.example.util.CompanionPet.CAT)
+
+    var chosen by mutableStateOf(com.example.util.CompanionPet.CAT)
+    composeRule.setContent {
+      SafePetTheme {
+        com.example.ui.screens.ProfileSheet(
+          currentUserId = "u1",
+          userEmail = "test@example.com",
+          userProfile = null,
+          allPosts = emptyList(),
+          onSaveProfile = { _, _ -> },
+          onSelectPost = {},
+          onSignOut = {},
+          onDismiss = {},
+          selectedCompanion = chosen,
+          onSelectCompanion = { next -> chosen = next },
+        )
+      }
+    }
+
+    composeRule.onNodeWithTag("profile_lazy_column")
+      .performScrollToNode(androidx.compose.ui.test.hasTestTag("companion_selector_card"))
+    composeRule.onNodeWithTag("companion_selector_card").assertIsDisplayed()
+    composeRule.onNodeWithTag("companion_option_cat").assertIsDisplayed()
+    composeRule.onNodeWithTag("companion_option_dog").assertIsDisplayed().performClick()
+    composeRule.waitForIdle()
+    assertEquals(com.example.util.CompanionPet.DOG, chosen)
+
+    composeRule.onNodeWithTag("companion_option_none").assertIsDisplayed().performClick()
+    composeRule.waitForIdle()
+    assertEquals(com.example.util.CompanionPet.NONE, chosen)
+
+    com.example.util.CompanionPreferences.setCompanionPet(ctx, com.example.util.CompanionPet.DOG)
+    assertEquals(
+      com.example.util.CompanionPet.DOG,
+      com.example.util.CompanionPreferences.getCompanionPet(ctx),
+    )
+  }
+
+  @Test
+  fun dogCompanionOverlay_dragBalloonFallAndPopLandingWork() {
+    val controller = com.example.ui.components.TuxedoCatController(
+      initialAction = com.example.ui.components.TuxedoCatAction.SLEEPING,
+      initialXFraction = 0.16f,
+      initialBehindUx = false,
+    )
+
+    composeRule.setContent {
+      SafePetTheme {
+        com.example.ui.components.TuxedoCatBehaviorEffect(
+          controller = controller,
+          enabled = true,
+          pet = com.example.util.CompanionPet.DOG,
+        )
+        androidx.compose.foundation.layout.Box(
+          modifier = androidx.compose.ui.Modifier.size(width = 400.dp, height = 500.dp),
+        ) {
+          com.example.ui.components.TuxedoCatOverlaySlot(
+            controller = controller,
+            layer = com.example.ui.components.TuxedoCatLayer.ON_TOP_UX,
+            pet = com.example.util.CompanionPet.DOG,
+          )
+        }
+      }
+    }
+    composeRule.waitForIdle()
+
+    // Drag puppy up -> release -> balloon FALLING -> POP LANDING -> settles cleanly at y == 0
+    composeRule.onNodeWithTag("tuxedo_cat_companion").performTouchInput {
+      down(center)
+      moveBy(androidx.compose.ui.geometry.Offset(24f, -150f))
+    }
+    composeRule.waitForIdle()
+    assertEquals(com.example.ui.components.TuxedoCatAction.GRABBED, controller.action)
+
+    composeRule.onNodeWithTag("tuxedo_cat_companion").performTouchInput {
+      up()
+    }
+    composeRule.waitUntil(timeoutMillis = 6_000) {
+      Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+      !controller.isDragging &&
+        !controller.isUserDropActive &&
+        controller.yOffsetDpAnim.value == 0f
+    }
+    assertEquals(0f, controller.yOffsetDpAnim.value, 0.5f)
   }
 }
