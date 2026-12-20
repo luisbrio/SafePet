@@ -546,29 +546,39 @@ private fun CompanionPetSelectorCard(
             ) {
               when (pet) {
                 CompanionPet.CAT -> {
-                  Canvas(modifier = Modifier.size(28.dp)) {
+                  Canvas(modifier = Modifier.size(32.dp)) {
                     val cw = catSheet.width / 6
                     val ch = catSheet.height / 7
+                    val scale = minOf(size.width / cw, size.height / ch)
+                    val dstW = (cw * scale).roundToInt().coerceAtLeast(1)
+                    val dstH = (ch * scale).roundToInt().coerceAtLeast(1)
+                    val dstX = ((size.width - dstW) / 2f).roundToInt()
+                    val dstY = (size.height - dstH).roundToInt()
                     drawImage(
                       image = catSheet,
                       srcOffset = IntOffset(5 * cw, 5 * ch),
                       srcSize = IntSize(cw, ch),
-                      dstOffset = IntOffset.Zero,
-                      dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                      dstOffset = IntOffset(dstX, dstY),
+                      dstSize = IntSize(dstW, dstH),
                       filterQuality = FilterQuality.None,
                     )
                   }
                 }
                 CompanionPet.DOG -> {
-                  Canvas(modifier = Modifier.size(28.dp)) {
+                  Canvas(modifier = Modifier.size(32.dp)) {
                     val cw = dogSheet.width / 6
                     val ch = dogSheet.height / 10
+                    val scale = minOf(size.width / cw, size.height / ch)
+                    val dstW = (cw * scale).roundToInt().coerceAtLeast(1)
+                    val dstH = (ch * scale).roundToInt().coerceAtLeast(1)
+                    val dstX = ((size.width - dstW) / 2f).roundToInt()
+                    val dstY = (size.height - dstH).roundToInt()
                     drawImage(
                       image = dogSheet,
                       srcOffset = IntOffset(3 * cw, 3 * ch),
                       srcSize = IntSize(cw, ch),
-                      dstOffset = IntOffset.Zero,
-                      dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                      dstOffset = IntOffset(dstX, dstY),
+                      dstSize = IntSize(dstW, dstH),
                       filterQuality = FilterQuality.None,
                     )
                   }
@@ -576,7 +586,7 @@ private fun CompanionPetSelectorCard(
                 CompanionPet.NONE -> {
                   Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(32.dp),
                   ) {
                     Icon(
                       imageVector = Icons.Rounded.VisibilityOff,

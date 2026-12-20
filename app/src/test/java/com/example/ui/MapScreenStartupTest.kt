@@ -1970,6 +1970,14 @@ class MapScreenStartupTest {
     }
     composeRule.waitForIdle()
 
+    // Ensure sprite Canvas is unconstrained at exact 62x74 dp (186:222) aspect ratio while hitbox stays 62x50 dp
+    val canvasNode = composeRule.onNodeWithTag("companion_sprite_canvas").fetchSemanticsNode()
+    val hitboxNode = composeRule.onNodeWithTag("tuxedo_cat_companion").fetchSemanticsNode()
+    val canvasAspect = canvasNode.boundsInRoot.width / canvasNode.boundsInRoot.height
+    assertEquals(186f / 222f, canvasAspect, 0.01f)
+    assertEquals(canvasNode.boundsInRoot.width, hitboxNode.boundsInRoot.width, 1f)
+    assertEquals(50f / 74f, hitboxNode.boundsInRoot.height / canvasNode.boundsInRoot.height, 0.02f)
+
     // Drag puppy up -> release -> balloon FALLING -> POP LANDING -> settles cleanly at y == 0
     composeRule.onNodeWithTag("tuxedo_cat_companion").performTouchInput {
       down(center)

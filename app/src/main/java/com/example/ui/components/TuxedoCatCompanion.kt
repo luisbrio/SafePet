@@ -694,117 +694,64 @@ fun TuxedoCatOverlaySlot(
         }
       }
 
-      val interactiveModifier = when {
-        hostGesturesInThisLayer && !nearCenterPublishButton -> Modifier
-          .minimumInteractiveComponentSize()
-          .size(width = spriteWidthDp, height = touchHeightDp)
-          .semantics {
-            contentDescription = petDescription
-          }
-          .pointerInput(controller, usableWidthPx, density.density) {
-            detectDragGestures(
-              onDragStart = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                controller.startGrab()
-              },
-              onDrag = { change, dragAmount ->
-                change.consume()
-                val nextX = (controller.xFractionAnim.value + dragAmount.x / usableWidthPx)
-                  .coerceIn(0.02f, 0.98f)
-                val nextY = (controller.yOffsetDpAnim.value + dragAmount.y / density.density)
-                  .coerceIn(-520f, 8f)
-                controller.dragTiltDeg = (dragAmount.x * 0.45f).coerceIn(-12f, 12f)
-                scope.launch {
-                  controller.xFractionAnim.snapTo(nextX)
-                  controller.yOffsetDpAnim.snapTo(nextY)
-                }
-              },
-              onDragEnd = { controller.releaseFromGrab() },
-              onDragCancel = { controller.releaseFromGrab() },
+      val isInteractive = hostGesturesInThisLayer && !nearCenterPublishButton
+
+      if (drawSpriteInThisLayer) {
+        val jumpProg = controller.jumpProgressAnim.value
+        val landCol = controller.landingFrameCol
+        val groomCol = controller.groomingFrameCol
+        val dogCol = controller.dogSpecialFrameCol
+        val frameCell = remember(pet, controller.action, tick, jumpProg, landCol, groomCol, dogCol) {
+          if (isDog) {
+            DogCompanionSprites.cellFor(
+              action = controller.action,
+              tick = tick,
+              jumpProgress = jumpProg,
+              landingCol = landCol,
+              specialCol = dogCol,
             )
-          }
-          .clickable(
-            interactionSource = interactionSource,
-            indication = null,
-            role = Role.Button,
-          ) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            controller.petCat()
-          }
-          .testTag("tuxedo_cat_companion")
-
-        drawSpriteInThisLayer -> Modifier
-          .size(width = spriteWidthDp, height = touchHeightDp)
-          .testTag("tuxedo_cat_companion_behind")
-
-        else -> Modifier.size(width = spriteWidthDp, height = touchHeightDp)
-      }
-
-      Box(
-        contentAlignment = Alignment.BottomCenter,
-        modifier = interactiveModifier.align(Alignment.BottomCenter),
-      ) {
-        if (drawSpriteInThisLayer) {
-          val jumpProg = controller.jumpProgressAnim.value
-          val landCol = controller.landingFrameCol
-          val groomCol = controller.groomingFrameCol
-          val dogCol = controller.dogSpecialFrameCol
-          val frameCell = remember(pet, controller.action, tick, jumpProg, landCol, groomCol, dogCol) {
-            if (isDog) {
-              DogCompanionSprites.cellFor(
-                action = controller.action,
-                tick = tick,
-                jumpProgress = jumpProg,
-                landingCol = landCol,
-                specialCol = dogCol,
-              )
-            } else {
-              TuxedoCatSprites.cellFor(
-                action = controller.action,
-                tick = tick,
-                jumpProgress = jumpProg,
-                landingCol = landCol,
-                groomingCol = groomCol,
-              )
-            }
-          }
-          val sheetCols = if (isDog) DogCompanionSprites.SHEET_COLS else TuxedoCatSprites.SHEET_COLS
-          val sheetRows = if (isDog) DogCompanionSprites.SHEET_ROWS else TuxedoCatSprites.SHEET_ROWS
-          val flipHorizontal = if (isDog) {
-            !controller.facingRight
           } else {
-            !controller.facingRight &&
-              (controller.action == TuxedoCatAction.WALKING ||
-                controller.action == TuxedoCatAction.JUMPING ||
-                controller.action == TuxedoCatAction.FALLING ||
-                controller.action == TuxedoCatAction.LANDING ||
-                controller.action == TuxedoCatAction.GROOMING)
-          }
-          val tilt = if (controller.action == TuxedoCatAction.GRABBED) controller.dragTiltDeg else 0f
-
-          Canvas(modifier = Modifier.size(width = spriteWidthDp, height = spriteHeightDp)) {
-            val cellW = spriteSheet.width / sheetCols
-            val cellH = spriteSheet.height / sheetRows
-            val srcOffset = IntOffset(frameCell.col * cellW, frameCell.row * cellH)
-            val srcSize = IntSize(cellW, cellH)
-            val dstSize = IntSize(
-              size.width.roundToInt().coerceAtLeast(1),
-              size.height.roundToInt().coerceAtLeast(1),
+            TuxedoCatSprites.cellFor(
+              action = controller.action,
+              tick = tick,
+              jumpProgress = jumpProg,
+              landingCol = landCol,
+              groomingCol = groomCol,
             )
+          }
+        }
+        val sheetCols = if (isDog) DogCompanionSprites.SHEET_COLS else TuxedoCatSprites.SHEET_COLS
+        val sheetRows = if (isDog) DogCompanionSprites.SHEET_ROWS else TuxedoCatSprites.SHEET_ROWS
+        val flipHorizontal = if (isDog) {
+          !controller.facingRight
+        } else {
+          !controller.facingRight &&
+            (controller.action == TuxedoCatAction.WALKING ||
+              controller.action == TuxedoCatAction.JUMPING ||
+              controller.action == TuxedoCatAction.FALLING ||
+              controller.action == TuxedoCatAction.LANDING ||
+              controller.action == TuxedoCatAction.GROOMING)
+        }
+        val tilt = if (controller.action == TuxedoCatAction.GRABBED) controller.dragTiltDeg else 0f
 
-            rotate(degrees = tilt, pivot = Offset(center.x, 4f)) {
-              if (flipHorizontal) {
-                scale(scaleX = -1f, scaleY = 1f, pivot = center) {
-                  drawImage(
-                    image = spriteSheet,
-                    srcOffset = srcOffset,
-                    srcSize = srcSize,
-                    dstOffset = IntOffset.Zero,
-                    dstSize = dstSize,
-                    filterQuality = FilterQuality.None,
-                  )
-                }
-              } else {
+        Canvas(
+          modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .size(width = spriteWidthDp, height = spriteHeightDp)
+            .testTag(if (isInteractive) "companion_sprite_canvas" else "tuxedo_cat_companion_behind"),
+        ) {
+          val cellW = spriteSheet.width / sheetCols
+          val cellH = spriteSheet.height / sheetRows
+          val srcOffset = IntOffset(frameCell.col * cellW, frameCell.row * cellH)
+          val srcSize = IntSize(cellW, cellH)
+          val dstSize = IntSize(
+            size.width.roundToInt().coerceAtLeast(1),
+            size.height.roundToInt().coerceAtLeast(1),
+          )
+
+          rotate(degrees = tilt, pivot = Offset(center.x, 4f)) {
+            if (flipHorizontal) {
+              scale(scaleX = -1f, scaleY = 1f, pivot = center) {
                 drawImage(
                   image = spriteSheet,
                   srcOffset = srcOffset,
@@ -814,9 +761,63 @@ fun TuxedoCatOverlaySlot(
                   filterQuality = FilterQuality.None,
                 )
               }
+            } else {
+              drawImage(
+                image = spriteSheet,
+                srcOffset = srcOffset,
+                srcSize = srcSize,
+                dstOffset = IntOffset.Zero,
+                dstSize = dstSize,
+                filterQuality = FilterQuality.None,
+              )
             }
           }
         }
+      }
+
+      // Keep the touch/drag hitbox snug on the pet body (50.dp tall) so transparent balloon headroom
+      // never blocks taps on the map above the pet and never constrains the sprite Canvas height.
+      if (isInteractive) {
+        Box(
+          modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .minimumInteractiveComponentSize()
+            .size(width = spriteWidthDp, height = touchHeightDp)
+            .semantics {
+              contentDescription = petDescription
+            }
+            .pointerInput(controller, usableWidthPx, density.density) {
+              detectDragGestures(
+                onDragStart = {
+                  haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                  controller.startGrab()
+                },
+                onDrag = { change, dragAmount ->
+                  change.consume()
+                  val nextX = (controller.xFractionAnim.value + dragAmount.x / usableWidthPx)
+                    .coerceIn(0.02f, 0.98f)
+                  val nextY = (controller.yOffsetDpAnim.value + dragAmount.y / density.density)
+                    .coerceIn(-520f, 8f)
+                  controller.dragTiltDeg = (dragAmount.x * 0.45f).coerceIn(-12f, 12f)
+                  scope.launch {
+                    controller.xFractionAnim.snapTo(nextX)
+                    controller.yOffsetDpAnim.snapTo(nextY)
+                  }
+                },
+                onDragEnd = { controller.releaseFromGrab() },
+                onDragCancel = { controller.releaseFromGrab() },
+              )
+            }
+            .clickable(
+              interactionSource = interactionSource,
+              indication = null,
+              role = Role.Button,
+            ) {
+              haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              controller.petCat()
+            }
+            .testTag("tuxedo_cat_companion"),
+        )
       }
     }
   }
