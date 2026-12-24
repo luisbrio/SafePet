@@ -845,3 +845,128 @@ test("User chat reports: spam, offensive messages, and sexual content allowed; s
     aliceDb.collection("user_reports").doc("rep_spam_advertising").delete()
   );
 });
+
+test("Security hardening: report inflation, duplicate adoption chat IDs, mediaType mismatch, mismatched comment status, and non-HTTPS photoUrl rejected", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = validTimestamp();
+
+  // Setup valid post & adoption
+  const postId = "post_sec_1";
+  const adoptionId = "adopt_sec_1";
+  await assertSucceeds(
+    aliceDb.collection("pet_posts").doc(postId).set(validPetPostPayload(ALICE_UID))
+  );
+  await assertSucceeds(
+    aliceDb.collection("adoptions").doc(adoptionId).set(validAdoptionPayload(ALICE_UID))
+  );
+
+  // 1. Standalone reportCount inflation WITHOUT creating report doc MUST fail
+  await assertFails(
+    bobDb.collection("pet_posts").doc(postId).update({
+      reportCount: 1,
+      updatedAt: validTimestamp(),
+    })
+  );
+  await assertFails(
+    bobDb.collection("adoptions").doc(adoptionId).update({
+      reportCount: 1,
+      updatedAt: validTimestamp(),
+    })
+  );
+
+  // 2. Non-deterministic adoption_chats ID MUST fail
+  await assertFails(
+    bobDb.collection("adoption_chats").doc("arbitrary_duplicate_chat_id").set({
+      adoptionId,
+      petName: "Luna",
+      animalType: "cat",
+      ownerId: ALICE_UID,
+      ownerName: "Camila",
+      adopterId: BOB_UID,
+      adopterName: "Mateo",
+      participantIds: [ALICE_UID, BOB_UID],
+      lastMessage: "",
+      lastSenderId: "",
+      messageCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // 3. pet_posts with mediaType 'none' and non-null mediaBase64 MUST fail
+  await assertFails(
+    aliceDb.collection("pet_posts").doc("post_bad_media").set({
+      ...validPetPostPayload(ALICE_UID),
+      mediaType: "none",
+      mediaBase64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ",
+    })
+  );
+
+  // 4. Mismatched comment postStatus / adoptionStatus MUST fail
+  const badPostComment = bobDb.batch();
+  badPostComment.set(
+    bobDb.collection("pet_posts").doc(postId).collection("comments").doc("c_bad"),
+    {
+      postId,
+      postStatus: "resolved",
+      authorId: BOB_UID,
+      authorName: "Mateo",
+      text: "Estado falso",
+      createdAt: validTimestamp(),
+    }
+  );
+  badPostComment.update(bobDb.collection("pet_posts").doc(postId), {
+    commentCount: 1,
+    updatedAt: validTimestamp(),
+  });
+  await assertFails(badPostComment.commit());
+
+  const badAdoptComment = bobDb.batch();
+  badAdoptComment.set(
+    bobDb.collection("adoptions").doc(adoptionId).collection("comments").doc("c_bad"),
+    {
+      adoptionId,
+      adoptionStatus: "adopted",
+      authorId: BOB_UID,
+      authorName: "Mateo",
+      text: "Estado falso",
+      createdAt: validTimestamp(),
+    }
+  );
+  badAdoptComment.update(bobDb.collection("adoptions").doc(adoptionId), {
+    commentCount: 1,
+    updatedAt: validTimestamp(),
+  });
+  await assertFails(badAdoptComment.commit());
+
+  // 5. Non-HTTPS photoUrl rejected on public_profiles and users
+  await assertFails(
+    aliceDb.collection("public_profiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Camila",
+      photoUrl: "http://insecure.example.com/pic.jpg",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("public_profiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Camila",
+      photoUrl: "javascript:alert(1)",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("public_profiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Camila",
+      photoUrl: "https://example.com/camila.jpg",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+});
+

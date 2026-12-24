@@ -9,8 +9,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -44,6 +47,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +64,7 @@ import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Map
@@ -97,11 +103,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -111,6 +122,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -166,6 +179,8 @@ import com.example.util.CompanionPet
 import com.example.util.CompanionPreferences
 import com.example.util.GeoPointData
 import com.example.util.LocationHelper
+import com.example.util.LogoTestPreferences
+import com.example.util.MapLogoVariant
 import com.example.util.MediaHelper
 import com.example.util.NearbyNotificationManager
 import com.google.firebase.Firebase
@@ -291,6 +306,8 @@ fun MainFeatureScreen(
   val snackbarHostState = remember { SnackbarHostState() }
   val selectedCompanion by CompanionPreferences.companionPetFlow(context)
     .collectAsStateWithLifecycle(initialValue = CompanionPet.CAT)
+  val selectedMapLogo by LogoTestPreferences.mapLogoVariantFlow(context)
+    .collectAsStateWithLifecycle(initialValue = MapLogoVariant.STICKER_R)
   val tuxedoCatController = rememberTuxedoCatController()
   val isCatCompanionVisible = activeSheet == ActiveOverlaySheet.NONE &&
     currentTab != MainTab.MESSAGES &&
@@ -754,6 +771,7 @@ fun MainFeatureScreen(
             ) {
               SafePetTopModeHeader(
                 currentTab = currentTab,
+                logoVariant = selectedMapLogo,
                 photoUrl = uiState.userProfile?.photoUrl,
                 onSelectMapTab = { currentTab = MainTab.MAP },
                 onSelectAdoptionTab = { currentTab = MainTab.ADOPTION },
@@ -1025,6 +1043,12 @@ fun MainFeatureScreen(
           onSelectCompanion = { chosenPet ->
             scope.launch {
               CompanionPreferences.setCompanionPet(context, chosenPet)
+            }
+          },
+          selectedMapLogo = selectedMapLogo,
+          onSelectMapLogo = { chosenLogo ->
+            scope.launch {
+              LogoTestPreferences.setMapLogoVariant(context, chosenLogo)
             }
           },
         )
@@ -1378,121 +1402,243 @@ fun MainFeatureScreen(
   }
 }
 
-private const val TOP_WORDMARK_ASPECT = 732f / 180f
-
 @Composable
 private fun SafePetTopModeHeader(
   currentTab: MainTab,
+  logoVariant: MapLogoVariant,
   photoUrl: String?,
   onSelectMapTab: () -> Unit,
   onSelectAdoptionTab: () -> Unit,
   onOpenProfile: () -> Unit,
 ) {
   val context = LocalContext.current
-  val wordmarkBitmap by produceState<Bitmap?>(initialValue = null, context) {
-    value = MediaHelper.decodeTransparentEdgeCutout(
-      context = context,
-      drawableResId = R.drawable.img_safepet_wordmark,
-      maxDimension = 420,
+  val classicWordmarkBitmap by produceState<Bitmap?>(initialValue = null, context, logoVariant) {
+    value = if (logoVariant == MapLogoVariant.CLASSIC) {
+      MediaHelper.decodeTransparentEdgeCutout(
+        context = context,
+        drawableResId = R.drawable.img_safepet_wordmark,
+        maxDimension = 420,
+      )
+    } else {
+      null
+    }
+  }
+
+  BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    val isCompactHeader = maxWidth < 390.dp
+    val logoWidth = (maxWidth * 0.25f).coerceIn(82.dp, 114.dp)
+
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(if (isCompactHeader) 4.dp else 6.dp),
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(start = 10.dp, end = 4.dp),
+    ) {
+      // Top-left SafePet logo wordmark floating directly without a white card
+      Box(
+        contentAlignment = Alignment.CenterStart,
+        modifier = Modifier
+          .width(logoWidth)
+          .testTag("main_top_wordmark"),
+      ) {
+        when (logoVariant) {
+          MapLogoVariant.STICKER_R -> {
+            Image(
+              painter = painterResource(id = R.drawable.img_safepet_wordmark_sticker),
+              contentDescription = stringResource(R.string.app_name),
+              contentScale = ContentScale.Fit,
+              modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(logoVariant.aspectRatio)
+                .testTag("main_top_wordmark_sticker"),
+            )
+          }
+          MapLogoVariant.CLASSIC -> {
+            if (classicWordmarkBitmap != null) {
+              Image(
+                bitmap = classicWordmarkBitmap!!.asImageBitmap(),
+                contentDescription = stringResource(R.string.app_name),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .aspectRatio(logoVariant.aspectRatio)
+                  .testTag("main_top_wordmark_classic"),
+              )
+            } else {
+              Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = AuthLogoTerracotta,
+              )
+            }
+          }
+        }
+      }
+
+      // Center [Mapa | Adopción] pill switcher with animated sliding terracotta indicator
+      Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.weight(1f),
+      ) {
+        TopModeSegmentedSwitcher(
+          currentTab = currentTab,
+          compact = isCompactHeader,
+          onSelectMapTab = onSelectMapTab,
+          onSelectAdoptionTab = onSelectAdoptionTab,
+        )
+      }
+
+      // Top-right circular profile avatar (48dp touch target)
+      IconButton(
+        onClick = onOpenProfile,
+        modifier = Modifier.testTag("profile_button"),
+      ) {
+        Surface(
+          color = CoralPastelContainer,
+          shape = CircleShape,
+          shadowElevation = 4.dp,
+          border = BorderStroke(2.dp, Color.White),
+          modifier = Modifier.size(38.dp),
+        ) {
+          Box(contentAlignment = Alignment.Center) {
+            if (!photoUrl.isNullOrBlank()) {
+              AsyncImage(
+                model = photoUrl,
+                contentDescription = "Mi perfil",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                  .fillMaxSize()
+                  .clip(CircleShape),
+              )
+            } else {
+              Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = "Mi perfil",
+                tint = CoralDeepInk,
+                modifier = Modifier.size(20.dp),
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+private data class TopModeSegmentBounds(
+  val leftPx: Int,
+  val size: IntSize,
+)
+
+@Composable
+private fun TopModeSegmentedSwitcher(
+  currentTab: MainTab,
+  compact: Boolean,
+  onSelectMapTab: () -> Unit,
+  onSelectAdoptionTab: () -> Unit,
+) {
+  val density = LocalDensity.current
+  val activeTab = if (currentTab == MainTab.ADOPTION) MainTab.ADOPTION else MainTab.MAP
+  var tabBounds by remember { mutableStateOf<Map<MainTab, TopModeSegmentBounds>>(emptyMap()) }
+  val targetBounds = tabBounds[activeTab]
+
+  val pillOffsetX = remember { Animatable(0f) }
+  val pillWidth = remember { Animatable(0f) }
+  val pillHeight = remember { Animatable(0f) }
+  var hasSnappedInitial by remember { mutableStateOf(false) }
+
+  LaunchedEffect(activeTab, targetBounds) {
+    val bounds = targetBounds ?: return@LaunchedEffect
+    if (bounds.size.width <= 0 || bounds.size.height <= 0) return@LaunchedEffect
+    if (!hasSnappedInitial) {
+      pillOffsetX.snapTo(bounds.leftPx.toFloat())
+      pillWidth.snapTo(bounds.size.width.toFloat())
+      pillHeight.snapTo(bounds.size.height.toFloat())
+      hasSnappedInitial = true
+    } else {
+      val animSpec = spring<Float>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 520f,
+      )
+      launch { pillOffsetX.animateTo(bounds.leftPx.toFloat(), animSpec) }
+      launch { pillWidth.animateTo(bounds.size.width.toFloat(), animSpec) }
+      launch { pillHeight.animateTo(bounds.size.height.toFloat(), animSpec) }
+    }
+  }
+
+  val pillBrush = remember {
+    Brush.verticalGradient(
+      colors = listOf(
+        Color(0xFFD57254),
+        AuthLogoTerracotta,
+      ),
     )
   }
 
-  Row(
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    modifier = Modifier
-      .fillMaxWidth()
-      .padding(horizontal = 12.dp),
+  Surface(
+    color = Color.White.copy(alpha = 0.96f),
+    shape = RoundedCornerShape(50),
+    shadowElevation = 6.dp,
+    border = BorderStroke(1.dp, SoftClayOutline.copy(alpha = 0.85f)),
   ) {
-    // Top-left SafePet logo wordmark floating directly without a white card
-    Box(
-      contentAlignment = Alignment.CenterStart,
-      modifier = Modifier
-        .widthIn(min = 92.dp, max = 120.dp)
-        .testTag("main_top_wordmark"),
-    ) {
-      if (wordmarkBitmap != null) {
-        Image(
-          bitmap = wordmarkBitmap!!.asImageBitmap(),
-          contentDescription = stringResource(R.string.app_name),
-          contentScale = ContentScale.Fit,
+    Box(modifier = Modifier.padding(3.dp)) {
+      if (hasSnappedInitial && pillWidth.value > 0f && pillHeight.value > 0f) {
+        Box(
           modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(TOP_WORDMARK_ASPECT),
-        )
-      } else {
-        Text(
-          text = stringResource(R.string.app_name),
-          style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-          color = AuthLogoTerracotta,
+            .offset { IntOffset(pillOffsetX.value.toInt(), 0) }
+            .width(with(density) { pillWidth.value.toDp() })
+            .height(with(density) { pillHeight.value.toDp() })
+            .shadow(elevation = 2.dp, shape = RoundedCornerShape(50), clip = false)
+            .clip(RoundedCornerShape(50))
+            .background(brush = pillBrush),
         )
       }
-    }
 
-    // Center [Mapa | Adopción] pill switcher
-    Box(
-      contentAlignment = Alignment.Center,
-      modifier = Modifier.weight(1f),
-    ) {
-      Surface(
-        color = Color.White.copy(alpha = 0.96f),
-        shape = RoundedCornerShape(50),
-        shadowElevation = 5.dp,
-        border = BorderStroke(1.dp, SoftClayOutline.copy(alpha = 0.75f)),
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.selectableGroup(),
       ) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.padding(3.dp),
-        ) {
-          TopModeTabSegment(
-            selected = currentTab == MainTab.MAP,
-            icon = Icons.Outlined.Map,
-            label = "Mapa",
-            onClick = onSelectMapTab,
-            modifier = Modifier.testTag("nav_tab_map"),
-          )
-          TopModeTabSegment(
-            selected = currentTab == MainTab.ADOPTION,
-            icon = Icons.Outlined.Home,
-            label = "Adopción",
-            onClick = onSelectAdoptionTab,
-            modifier = Modifier.testTag("nav_tab_adoption"),
-          )
-        }
-      }
-    }
-
-    // Top-right circular profile avatar (48dp touch target)
-    IconButton(
-      onClick = onOpenProfile,
-      modifier = Modifier.testTag("profile_button"),
-    ) {
-      Surface(
-        color = CoralPastelContainer,
-        shape = CircleShape,
-        shadowElevation = 4.dp,
-        border = BorderStroke(2.dp, Color.White),
-        modifier = Modifier.size(38.dp),
-      ) {
-        Box(contentAlignment = Alignment.Center) {
-          if (!photoUrl.isNullOrBlank()) {
-            AsyncImage(
-              model = photoUrl,
-              contentDescription = "Mi perfil",
-              contentScale = ContentScale.Crop,
-              modifier = Modifier
-                .fillMaxSize()
-                .clip(CircleShape),
-            )
-          } else {
-            Icon(
-              imageVector = Icons.Rounded.Person,
-              contentDescription = "Mi perfil",
-              tint = CoralDeepInk,
-              modifier = Modifier.size(20.dp),
-            )
-          }
-        }
+        TopModeTabSegment(
+          selected = activeTab == MainTab.MAP,
+          selectedIcon = Icons.Rounded.Map,
+          unselectedIcon = Icons.Outlined.Map,
+          label = "Mapa",
+          compact = compact,
+          showStaticFallbackFill = !hasSnappedInitial,
+          onClick = onSelectMapTab,
+          modifier = Modifier
+            .onGloballyPositioned { coords ->
+              val updated = TopModeSegmentBounds(
+                leftPx = coords.positionInParent().x.toInt(),
+                size = coords.size,
+              )
+              if (tabBounds[MainTab.MAP] != updated) {
+                tabBounds = tabBounds + (MainTab.MAP to updated)
+              }
+            }
+            .testTag("nav_tab_map"),
+        )
+        TopModeTabSegment(
+          selected = activeTab == MainTab.ADOPTION,
+          selectedIcon = Icons.Rounded.Home,
+          unselectedIcon = Icons.Outlined.Home,
+          label = "Adopción",
+          compact = compact,
+          showStaticFallbackFill = !hasSnappedInitial,
+          onClick = onSelectAdoptionTab,
+          modifier = Modifier
+            .onGloballyPositioned { coords ->
+              val updated = TopModeSegmentBounds(
+                leftPx = coords.positionInParent().x.toInt(),
+                size = coords.size,
+              )
+              if (tabBounds[MainTab.ADOPTION] != updated) {
+                tabBounds = tabBounds + (MainTab.ADOPTION to updated)
+              }
+            }
+            .testTag("nav_tab_adoption"),
+        )
       }
     }
   }
@@ -1501,36 +1647,56 @@ private fun SafePetTopModeHeader(
 @Composable
 private fun TopModeTabSegment(
   selected: Boolean,
-  icon: ImageVector,
+  selectedIcon: ImageVector,
+  unselectedIcon: ImageVector,
   label: String,
+  compact: Boolean,
+  showStaticFallbackFill: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val contentColor by animateColorAsState(
+    targetValue = if (selected) Color.White else WarmTaupe,
+    animationSpec = tween(durationMillis = 180),
+    label = "topModeTabColor",
+  )
+
   Row(
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
+    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 5.dp),
     modifier = modifier
       .minimumInteractiveComponentSize()
       .clip(RoundedCornerShape(50))
-      .background(if (selected) WarmBlushSurface else Color.Transparent)
-      .clickable(onClick = onClick)
-      .padding(horizontal = 11.dp, vertical = 7.dp),
+      .then(
+        if (selected && showStaticFallbackFill) {
+          Modifier.background(AuthLogoTerracotta)
+        } else {
+          Modifier
+        },
+      )
+      .selectable(
+        selected = selected,
+        role = Role.Tab,
+        onClick = onClick,
+      )
+      .padding(horizontal = if (compact) 9.dp else 11.dp, vertical = 7.dp),
   ) {
     Icon(
-      imageVector = icon,
+      imageVector = if (selected) selectedIcon else unselectedIcon,
       contentDescription = null,
-      tint = if (selected) EspressoInk else WarmTaupe,
-      modifier = Modifier.size(16.dp),
+      tint = contentColor,
+      modifier = Modifier.size(if (compact) 15.dp else 16.dp),
     )
     Text(
       text = label,
       style = MaterialTheme.typography.labelLarge.copy(
-        fontSize = 13.sp,
+        fontSize = if (compact) 12.sp else 13.sp,
         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
       ),
-      color = if (selected) EspressoInk else WarmTaupe,
+      color = contentColor,
       maxLines = 1,
       softWrap = false,
+      overflow = TextOverflow.Ellipsis,
     )
   }
 }

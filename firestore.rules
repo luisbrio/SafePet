@@ -29,12 +29,16 @@ service cloud.firestore {
     }
 
     // --- VALIDATION HELPERS ---
+    function isValidPhotoUrl(url) {
+      return url is string && url.size() <= 500 && url.matches('^https://.+');
+    }
+
     function isValidUserProfile(data) {
       return data.userId is string &&
              data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.displayName is string &&
              data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
-             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('photoUrl' in data) || data.photoUrl == null || isValidPhotoUrl(data.photoUrl)) &&
              (!('neighborhood' in data) || data.neighborhood == null || (data.neighborhood is string && data.neighborhood.size() <= 100)) &&
              data.notificationsEnabled is bool &&
              data.alertRadiusKm is int && data.alertRadiusKm >= 1 && data.alertRadiusKm <= 50 &&
@@ -71,8 +75,18 @@ service cloud.firestore {
              data.locationLabel is string && data.locationLabel.size() <= 180 &&
              data.manualLocation is bool &&
              data.mediaType in ['none', 'image', 'video'] &&
-             (!('mediaBase64' in data) || data.mediaBase64 == null || (data.mediaBase64 is string && data.mediaBase64.size() <= 750000)) &&
-             (!('thumbnailBase64' in data) || data.thumbnailBase64 == null || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 200000)) &&
+             (
+               (
+                 data.mediaType == 'none' &&
+                 (!('mediaBase64' in data) || data.mediaBase64 == null) &&
+                 (!('thumbnailBase64' in data) || data.thumbnailBase64 == null)
+               ) ||
+               (
+                 data.mediaType in ['image', 'video'] &&
+                 (!('mediaBase64' in data) || data.mediaBase64 == null || (data.mediaBase64 is string && data.mediaBase64.size() <= 750000)) &&
+                 (!('thumbnailBase64' in data) || data.thumbnailBase64 == null || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 200000))
+               )
+             ) &&
              data.commentCount is int && data.commentCount >= 0 &&
              data.reportCount is int && data.reportCount >= 0;
     }
@@ -193,7 +207,7 @@ service cloud.firestore {
              isValidId(data.userId) &&
              data.displayName is string &&
              data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
-             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500));
+             (!('photoUrl' in data) || data.photoUrl == null || isValidPhotoUrl(data.photoUrl));
     }
 
     function isValidDirectChat(data) {
@@ -202,8 +216,8 @@ service cloud.firestore {
              data.user1Id < data.user2Id &&
              data.user1Name is string && data.user1Name.size() >= 1 && data.user1Name.size() <= 60 &&
              data.user2Name is string && data.user2Name.size() >= 1 && data.user2Name.size() <= 60 &&
-             (!('user1PhotoUrl' in data) || data.user1PhotoUrl == null || (data.user1PhotoUrl is string && data.user1PhotoUrl.size() <= 500)) &&
-             (!('user2PhotoUrl' in data) || data.user2PhotoUrl == null || (data.user2PhotoUrl is string && data.user2PhotoUrl.size() <= 500)) &&
+             (!('user1PhotoUrl' in data) || data.user1PhotoUrl == null || isValidPhotoUrl(data.user1PhotoUrl)) &&
+             (!('user2PhotoUrl' in data) || data.user2PhotoUrl == null || isValidPhotoUrl(data.user2PhotoUrl)) &&
              data.participantIds is list &&
              data.participantIds.size() == 2 &&
              data.participantIds[0] == data.user1Id &&
@@ -390,6 +404,8 @@ service cloud.firestore {
                            existing().authorId != request.auth.uid &&
                            incoming().commentCount == existing().commentCount &&
                            incoming().reportCount == existing().reportCount + 1 &&
+                           !exists(/databases/$(database)/documents/post_reports/$('post_' + postId + '_' + request.auth.uid)) &&
+                           existsAfter(/databases/$(database)/documents/post_reports/$('post_' + postId + '_' + request.auth.uid)) &&
                            (
                              (
                                existing().reportCount < 5 &&
@@ -423,7 +439,8 @@ service cloud.firestore {
                          isValidTimestamp(incoming().createdAt) &&
                          isValidPostComment(incoming(), postId) &&
                          exists(/databases/$(database)/documents/pet_posts/$(postId)) &&
-                         get(/databases/$(database)/documents/pet_posts/$(postId)).data.status in ['active', 'resolved'];
+                         get(/databases/$(database)/documents/pet_posts/$(postId)).data.status in ['active', 'resolved'] &&
+                         incoming().postStatus == get(/databases/$(database)/documents/pet_posts/$(postId)).data.status;
 
         allow update: if false;
 
@@ -525,6 +542,8 @@ service cloud.firestore {
                            existing().authorId != request.auth.uid &&
                            incoming().commentCount == existing().commentCount &&
                            incoming().reportCount == existing().reportCount + 1 &&
+                           !exists(/databases/$(database)/documents/adoption_reports/$('adopt_' + adoptionId + '_' + request.auth.uid)) &&
+                           existsAfter(/databases/$(database)/documents/adoption_reports/$('adopt_' + adoptionId + '_' + request.auth.uid)) &&
                            (
                              (
                                existing().reportCount < 5 &&
@@ -558,7 +577,8 @@ service cloud.firestore {
                          isValidTimestamp(incoming().createdAt) &&
                          isValidAdoptionComment(incoming(), adoptionId) &&
                          exists(/databases/$(database)/documents/adoptions/$(adoptionId)) &&
-                         get(/databases/$(database)/documents/adoptions/$(adoptionId)).data.status in ['available', 'adopted'];
+                         get(/databases/$(database)/documents/adoptions/$(adoptionId)).data.status in ['available', 'adopted'] &&
+                         incoming().adoptionStatus == get(/databases/$(database)/documents/adoptions/$(adoptionId)).data.status;
 
         allow update: if false;
 
@@ -587,6 +607,7 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
                        isValidId(chatId) &&
                        incoming().adopterId == request.auth.uid &&
+                       chatId == (incoming().adoptionId + '_' + request.auth.uid) &&
                        incoming().messageCount == 0 &&
                        incoming().lastMessage == '' &&
                        incoming().lastSenderId == '' &&

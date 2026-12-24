@@ -45,7 +45,11 @@ object LegalPreferences {
 
   fun openExternalLegalUrl(context: Context, url: String = LEY_21020_URL): Boolean {
     return runCatching {
-      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+      val uri = Uri.parse(url.trim())
+      if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
+        return false
+      }
+      val intent = Intent(Intent.ACTION_VIEW, uri).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       }
       context.startActivity(intent)

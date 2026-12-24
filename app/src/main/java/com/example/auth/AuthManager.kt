@@ -121,17 +121,25 @@ object AuthManager {
       } catch (e: CancellationException) {
         throw e
       } catch (e: GetCredentialCancellationException) {
-        Log.w(TAG, "Google Sign-In cancelled or dismissed: ${e.message}", e)
+        if (com.example.BuildConfig.DEBUG) {
+          Log.w(TAG, "Google Sign-In cancelled or dismissed: ${e.message}", e)
+        }
         onAuthCancelled()
       } catch (e: NoCredentialException) {
-        Log.w(TAG, "No Google account available on device: ${e.message}", e)
+        if (com.example.BuildConfig.DEBUG) {
+          Log.w(TAG, "No Google account available on device: ${e.message}", e)
+        }
         onAuthError("No encontramos una cuenta de Google disponible en este dispositivo. Agrega una cuenta en Ajustes e inténtalo de nuevo.")
       } catch (e: FirebaseNetworkException) {
-        Log.e(TAG, "Google Sign-In network error", e)
+        Log.e(TAG, "Google Sign-In network error")
         onAuthError("Sin conexión a internet. Verifica tu red e inténtalo de nuevo.")
       } catch (e: Exception) {
-        Log.e(TAG, "Google Sign-In failed", e)
-        onAuthError(e.localizedMessage ?: "No se pudo iniciar sesión con Google.")
+        if (com.example.BuildConfig.DEBUG) {
+          Log.e(TAG, "Google Sign-In failed", e)
+        } else {
+          Log.e(TAG, "Google Sign-In failed (${e::class.simpleName})")
+        }
+        onAuthError("No se pudo iniciar sesión con Google. Inténtalo nuevamente.")
       }
     }
   }
@@ -146,7 +154,9 @@ object AuthManager {
         try {
           credentialManager.clearCredentialState(ClearCredentialStateRequest())
         } catch (e: Exception) {
-          Log.w(TAG, "Failed to clear credential state: ${e.message}")
+          if (com.example.BuildConfig.DEBUG) {
+            Log.w(TAG, "Failed to clear credential state: ${e.message}")
+          }
         } finally {
           Firebase.auth.signOut()
           onSignOutComplete()

@@ -149,7 +149,11 @@ object MediaHelper {
 
   fun writeTempVideoFile(context: Context, postId: String, base64: String): File? {
     return runCatching {
-      val file = File(context.cacheDir, "safepet_vid_$postId.mp4")
+      val safeId = postId.replace(Regex("[^a-zA-Z0-9_\\-]"), "").take(80)
+      if (safeId.isEmpty()) return null
+      val cacheRoot = context.cacheDir.canonicalFile
+      val file = File(cacheRoot, "safepet_vid_$safeId.mp4").canonicalFile
+      if (file.parentFile != cacheRoot) return null
       if (!file.exists()) {
         val bytes = Base64.decode(base64, Base64.DEFAULT)
         file.writeBytes(bytes)

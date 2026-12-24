@@ -1,6 +1,7 @@
 package com.example.data.remote
 
 import android.util.Log
+import com.example.BuildConfig
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -28,34 +29,44 @@ fun handleFirestoreError(
       ?: causes.firstOrNull { it !is CancellationException }
       ?: exception
 
+  val errorCode = (rootError as? FirebaseFirestoreException)?.code?.name ?: rootError::class.simpleName
+  val redactedJson =
+    JSONObject().apply {
+      put("errorCode", errorCode)
+      put("operationType", operationType.value)
+      put("path", path)
+    }.toString()
+
+  if (!BuildConfig.DEBUG) {
+    Log.e("FirestoreError", "Firestore Error: $redactedJson")
+    return redactedJson
+  }
+
   val currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
 
   val providerInfoList =
     currentUser?.providerData?.map { provider ->
       JSONObject().apply {
         put("providerId", provider.providerId)
-        put("email", provider.email)
       }
     } ?: emptyList()
 
   val authInfoJson =
     JSONObject().apply {
-      put("userId", currentUser?.uid)
-      put("email", currentUser?.email)
+      put("hasUser", currentUser != null)
       put("emailVerified", currentUser?.isEmailVerified)
-      put("tenantId", currentUser?.tenantId)
       put("providerInfo", JSONArray(providerInfoList))
     }
 
-  val errorInfoJson =
+  val debugJson =
     JSONObject().apply {
       put("error", rootError.message ?: rootError.toString())
+      put("errorCode", errorCode)
       put("operationType", operationType.value)
       put("path", path)
       put("authInfo", authInfoJson)
-    }
+    }.toString()
 
-  val jsonString = errorInfoJson.toString()
-  Log.e("FirestoreError", "Firestore Error: $jsonString")
-  return jsonString
+  Log.e("FirestoreError", "Firestore Error (DEBUG): $debugJson")
+  return debugJson
 }
