@@ -11,6 +11,9 @@ import com.example.data.model.ReportReason
 import com.example.data.model.UserProfile
 import com.example.data.remote.OperationType
 import com.example.data.remote.handleFirestoreError
+import com.example.data.storage.FirestoreInlineMediaStorage
+import com.example.util.ExpirationState
+import com.example.util.PostExpirationPolicy
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -253,9 +256,15 @@ class SafePetRepository(
       put("longitude", longitude.coerceIn(-180.0, 180.0))
       put("locationLabel", locationLabel.trim().take(180))
       put("manualLocation", isManualLocation)
-      put("mediaType", mediaType)
-      mediaBase64?.takeIf { it.isNotEmpty() }?.let { put("mediaBase64", it) }
-      thumbnailBase64?.takeIf { it.isNotEmpty() }?.let { put("thumbnailBase64", it) }
+      putAll(
+        FirestoreInlineMediaStorage.postMediaCreateFields(
+          mediaType = mediaType,
+          mediaBase64 = mediaBase64,
+          thumbnailBase64 = thumbnailBase64,
+        )
+      )
+      put("expiresAt", PostExpirationPolicy.initialExpiryTimestamp())
+      put("extensionCount", 0L)
       put("commentCount", 0L)
       put("reportCount", 0L)
       put("createdAt", FieldValue.serverTimestamp())
@@ -308,9 +317,16 @@ class SafePetRepository(
       put("longitude", longitude.coerceIn(-180.0, 180.0))
       put("locationLabel", locationLabel.trim().take(180))
       put("manualLocation", isManualLocation)
-      put("mediaType", mediaType)
-      put("mediaBase64", cleanMedia ?: FieldValue.delete())
-      put("thumbnailBase64", cleanThumb ?: FieldValue.delete())
+      putAll(
+        FirestoreInlineMediaStorage.postMediaUpdateFields(
+          mediaType = mediaType,
+          mediaBase64 = cleanMedia,
+          thumbnailBase64 = cleanThumb,
+        )
+      )
+      if (status == "active") {
+        put("expiresAt", PostExpirationPolicy.initialExpiryTimestamp())
+      }
       put("updatedAt", FieldValue.serverTimestamp())
     }
     try {
@@ -339,6 +355,59 @@ class SafePetRepository(
       handleFirestoreError(e, OperationType.UPDATE, docRef.path)
       throw e
     }
+  }
+
+  suspend fun extendPostExpiry(post: PetPost): Result<Long> = runCatching {
+    val uid = requireUserId()
+    require(post.authorId == uid) { "Solo el creador puede extender esta publicación." }
+    require(post.status == "active") { "Solo puedes extender publicaciones activas." }
+    val currentExpiry = PostExpirationPolicy.effectiveExpiresAtMs(
+      post.expiresAt,
+      post.updatedAt,
+      post.createdAt,
+    )
+    val nextExpiryTs = PostExpirationPolicy.extendedExpiryTimestamp(currentExpiry)
+    val docRef = db.collection(COLLECTION_POSTS).document(post.id)
+    try {
+      docRef.update(
+        mapOf(
+          "expiresAt" to nextExpiryTs,
+          "extensionCount" to (post.extensionCount + 1L),
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+      ).await()
+      nextExpiryTs.toDate().time
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.UPDATE, docRef.path)
+      throw e
+    }
+  }
+
+  suspend fun resolveAndPurgeExpiredPosts(currentUserId: String, posts: List<PetPost>): Int {
+    val nowMs = System.currentTimeMillis()
+    val expiredMine = posts.filter { post ->
+      post.authorId == currentUserId &&
+        post.id.isNotBlank() &&
+        PostExpirationPolicy.evaluatePost(post, nowMs) is ExpirationState.Expired
+    }
+    var purgedCount = 0
+    for (post in expiredMine) {
+      val updates = buildMap<String, Any> {
+        put("status", "resolved")
+        putAll(FirestoreInlineMediaStorage.postMediaPurgeFields())
+        put("updatedAt", FieldValue.serverTimestamp())
+      }
+      runCatching {
+        db.collection(COLLECTION_POSTS).document(post.id).update(updates).await()
+        purgedCount++
+      }.onFailure { e ->
+        if (e is CancellationException) throw e
+        handleFirestoreError(e, OperationType.UPDATE, "$COLLECTION_POSTS/${post.id}")
+      }
+    }
+    return purgedCount
   }
 
   suspend fun deletePost(postId: String): Result<Unit> = runCatching {

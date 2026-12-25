@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -77,11 +80,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ai.ImageModerationService
+import com.example.ai.ScannedPostDraft
 import com.example.data.model.AnimalType
 import com.example.data.model.PetPost
 import com.example.data.model.PostCategory
 import com.example.ui.components.InteractivePinPickerMap
+import com.example.ui.components.SimilarPetsRecommendationSection
 import com.example.ui.components.categoryStyle
+import com.example.ui.viewmodel.SimilarityUiState
 import com.example.ui.theme.CoralDeepInk
 import com.example.ui.theme.CoralPastelContainer
 import com.example.ui.theme.CoralPrimary
@@ -115,6 +121,7 @@ fun PublishPostSheet(
   isGpsAcquired: Boolean,
   isPublishing: Boolean,
   editingPost: PetPost? = null,
+  initialDraft: ScannedPostDraft? = null,
   onRequestRefreshGps: (onResult: (GeoPointData) -> Unit) -> Unit,
   onPublish: (
     category: PostCategory,
@@ -142,6 +149,18 @@ fun PublishPostSheet(
     mediaBase64: String?,
     thumbnailBase64: String?,
   ) -> Unit)? = null,
+  similarState: SimilarityUiState = SimilarityUiState.Idle,
+  onSearchSimilar: (
+    bitmap: Bitmap?,
+    category: PostCategory,
+    animalType: AnimalType,
+    latitude: Double,
+    longitude: Double,
+    titleHint: String,
+    descriptionHint: String,
+    excludePostId: String?,
+  ) -> Unit = { _, _, _, _, _, _, _, _ -> },
+  onOpenSimilarPost: (PetPost) -> Unit = {},
   onDismiss: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -158,35 +177,43 @@ fun PublishPostSheet(
     }
   }
 
-  var category by remember(editingPost?.id) {
-    mutableStateOf(editingPost?.postCategory ?: PostCategory.LOST)
+  var category by remember(editingPost?.id, initialDraft) {
+    mutableStateOf(editingPost?.postCategory ?: initialDraft?.category ?: PostCategory.LOST)
   }
-  var animalType by remember(editingPost?.id) {
-    mutableStateOf(editingPost?.animalKind ?: AnimalType.DOG)
+  var animalType by remember(editingPost?.id, initialDraft) {
+    mutableStateOf(editingPost?.animalKind ?: initialDraft?.animalType ?: AnimalType.DOG)
   }
   var status by remember(editingPost?.id) {
     mutableStateOf(editingPost?.status?.takeIf { it in listOf("active", "resolved") } ?: "active")
   }
-  var title by remember(editingPost?.id) { mutableStateOf(editingPost?.title.orEmpty()) }
-  var description by remember(editingPost?.id) { mutableStateOf(editingPost?.description.orEmpty()) }
+  var title by remember(editingPost?.id, initialDraft) {
+    mutableStateOf(editingPost?.title ?: initialDraft?.title.orEmpty())
+  }
+  var description by remember(editingPost?.id, initialDraft) {
+    mutableStateOf(editingPost?.description ?: initialDraft?.description.orEmpty())
+  }
 
-  var pinLat by remember(editingPost?.id) {
-    mutableDoubleStateOf(editingPost?.latitude ?: initialLocation.latitude)
+  var pinLat by remember(editingPost?.id, initialDraft) {
+    mutableDoubleStateOf(editingPost?.latitude ?: initialDraft?.locationGeo?.latitude ?: initialLocation.latitude)
   }
-  var pinLng by remember(editingPost?.id) {
-    mutableDoubleStateOf(editingPost?.longitude ?: initialLocation.longitude)
+  var pinLng by remember(editingPost?.id, initialDraft) {
+    mutableDoubleStateOf(editingPost?.longitude ?: initialDraft?.locationGeo?.longitude ?: initialLocation.longitude)
   }
-  var locationLabel by remember(editingPost?.id) {
-    mutableStateOf(editingPost?.locationLabel ?: initialLocation.label)
+  var locationLabel by remember(editingPost?.id, initialDraft) {
+    mutableStateOf(editingPost?.locationLabel ?: initialDraft?.locationGeo?.label ?: initialLocation.label)
   }
-  var isManualLocation by remember(editingPost?.id) {
-    mutableStateOf(editingPost?.manualLocation ?: !isGpsAcquired)
+  var isManualLocation by remember(editingPost?.id, initialDraft) {
+    mutableStateOf(editingPost?.manualLocation ?: initialDraft?.isManualLocation ?: !isGpsAcquired)
   }
-  var hasEditedLocation by remember(editingPost?.id) { mutableStateOf(editingPost == null) }
+  var hasEditedLocation by remember(editingPost?.id, initialDraft) {
+    mutableStateOf(editingPost == null && initialDraft?.locationGeo == null)
+  }
   var recenterNonce by remember { mutableIntStateOf(0) }
 
-  var media by remember(editingPost?.id) { mutableStateOf<PreparedMedia?>(null) }
-  var keepExistingMedia by remember(editingPost?.id) {
+  var media by remember(editingPost?.id, initialDraft) {
+    mutableStateOf<PreparedMedia?>(if (editingPost == null) initialDraft?.media else null)
+  }
+  var keepExistingMedia by remember(editingPost?.id, initialDraft) {
     mutableStateOf(
       editingPost != null &&
         editingPost.mediaType != "none" &&
@@ -195,7 +222,16 @@ fun PublishPostSheet(
   }
   var isProcessingMedia by remember { mutableStateOf(false) }
   var isModeratingMedia by remember { mutableStateOf(false) }
-  var mediaNote by remember(editingPost?.id) { mutableStateOf<String?>(null) }
+  var isRotatingMedia by remember(editingPost?.id) { mutableStateOf(false) }
+  var mediaNote by remember(editingPost?.id, initialDraft) {
+    mutableStateOf(
+      if (editingPost == null && initialDraft != null) {
+        "Foto recortada del cartel y optimizada (WebP, máx. 720 px). Revisa antes de publicar."
+      } else {
+        null
+      }
+    )
+  }
   var mediaModerationError by remember(editingPost?.id) { mutableStateOf<String?>(null) }
   var formError by remember(editingPost?.id) { mutableStateOf<String?>(null) }
   var moderationJob by remember { mutableStateOf<Job?>(null) }
@@ -214,6 +250,26 @@ fun PublishPostSheet(
     } else {
       null
     }
+  }
+
+  val activePreviewBitmap = when (val m = media) {
+    is PreparedMedia.Image -> m.previewBitmap
+    is PreparedMedia.Video -> m.previewBitmap
+    null -> if (keepExistingMedia) existingBitmap else null
+  }
+
+  LaunchedEffect(activePreviewBitmap, category, animalType, isProcessingMedia, isModeratingMedia, isRotatingMedia) {
+    if (isProcessingMedia || isModeratingMedia || isRotatingMedia) return@LaunchedEffect
+    onSearchSimilar(
+      activePreviewBitmap,
+      category,
+      animalType,
+      pinLat,
+      pinLng,
+      title,
+      description,
+      editingPost?.id,
+    )
   }
 
   LaunchedEffect(pinLat, pinLng, hasEditedLocation) {
@@ -256,10 +312,17 @@ fun PublishPostSheet(
               if (outcome.approved) {
                 media = processed
                 keepExistingMedia = false
-                if (processed is PreparedMedia.Video && processed.clipWasTooLargeForCloud) {
-                  mediaNote = "El video supera 480 KB; se compartirá su captura principal verificada por IA."
-                } else {
-                  mediaNote = "Imagen verificada por IA y apta para SafePet."
+                mediaNote = when (processed) {
+                  is PreparedMedia.Video -> when {
+                    processed.clipWasTooLargeForCloud ->
+                      "El video superó el límite de carga; se compartirá su captura principal WebP verificada por IA."
+                    processed.wasOptimized && processed.durationSec != null ->
+                      "Video ajustado a ${processed.durationSec} s y optimizado para carga rápida."
+                    else ->
+                      "Video optimizado y verificado por IA para SafePet."
+                  }
+                  is PreparedMedia.Image ->
+                    "Foto optimizada (WebP, máx. 720 px) y verificada por IA."
                 }
               } else {
                 media = null
@@ -666,7 +729,7 @@ fun PublishPostSheet(
               border = BorderStroke(1.5.dp, SoftClayOutline),
               modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = !isProcessingMedia && !isModeratingMedia) {
+                .clickable(enabled = !isProcessingMedia && !isModeratingMedia && !isRotatingMedia) {
                   mediaPicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                   )
@@ -744,7 +807,7 @@ fun PublishPostSheet(
               Box(
                 modifier = Modifier
                   .fillMaxWidth()
-                  .height(180.dp)
+                  .height(200.dp)
                   .clip(RoundedCornerShape(20.dp))
                   .background(WarmBlushSurface),
               ) {
@@ -752,7 +815,7 @@ fun PublishPostSheet(
                   Image(
                     bitmap = previewBmp.asImageBitmap(),
                     contentDescription = "Archivo adjunto",
-                    contentScale = ContentScale.Crop,
+                    contentScale = if (isVideoPreview) ContentScale.Crop else ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                   )
                 }
@@ -785,6 +848,8 @@ fun PublishPostSheet(
                 }
                 IconButton(
                   onClick = {
+                    moderationJob?.cancel()
+                    isRotatingMedia = false
                     media = null
                     keepExistingMedia = false
                     mediaNote = null
@@ -812,26 +877,112 @@ fun PublishPostSheet(
                 }
               }
 
-              OutlinedButton(
-                onClick = {
-                  mediaPicker.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                  )
-                },
-                enabled = !isProcessingMedia && !isModeratingMedia,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .testTag("change_post_media_button"),
-              ) {
-                if (isProcessingMedia || isModeratingMedia) {
-                  CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text(if (isModeratingMedia) "Analizando imagen con IA..." else "Procesando archivo...")
-                } else {
-                  Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                  Spacer(modifier = Modifier.width(6.dp))
-                  Text("Cambiar foto o video")
+              if (!isVideoPreview && previewBmp != null) {
+                Row(
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  modifier = Modifier.fillMaxWidth(),
+                ) {
+                  OutlinedButton(
+                    onClick = {
+                      moderationJob?.cancel()
+                      moderationJob = scope.launch {
+                        isRotatingMedia = true
+                        mediaModerationError = null
+                        formError = null
+                        try {
+                          val rotated = MediaHelper.rotateImageBitmap(previewBmp, degrees = 90f)
+                          media = rotated
+                          keepExistingMedia = false
+                          mediaNote = "Foto rotada 90° y optimizada (WebP, máx. 720 px)."
+                        } catch (e: CancellationException) {
+                          throw e
+                        } catch (t: Throwable) {
+                          mediaModerationError =
+                            t.localizedMessage ?: "No se pudo rotar la imagen. Inténtalo de nuevo."
+                        } finally {
+                          isRotatingMedia = false
+                        }
+                      }
+                    },
+                    enabled = !isProcessingMedia && !isModeratingMedia && !isRotatingMedia,
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                      .weight(1f)
+                      .defaultMinSize(minHeight = 48.dp)
+                      .testTag("rotate_post_media_button"),
+                  ) {
+                    if (isRotatingMedia) {
+                      CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                      Spacer(modifier = Modifier.width(6.dp))
+                      Text("Rotando...", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    } else {
+                      Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.RotateRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                      )
+                      Spacer(modifier = Modifier.width(6.dp))
+                      Text("Rotar 90°", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                  }
+
+                  OutlinedButton(
+                    onClick = {
+                      mediaPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                      )
+                    },
+                    enabled = !isProcessingMedia && !isModeratingMedia && !isRotatingMedia,
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                      .weight(1f)
+                      .defaultMinSize(minHeight = 48.dp)
+                      .testTag("change_post_media_button"),
+                  ) {
+                    if (isProcessingMedia || isModeratingMedia) {
+                      CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                      Spacer(modifier = Modifier.width(6.dp))
+                      Text(
+                        text = if (isModeratingMedia) "Analizando..." else "Procesando...",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                    } else {
+                      Icon(
+                        imageVector = Icons.Rounded.AddPhotoAlternate,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                      )
+                      Spacer(modifier = Modifier.width(6.dp))
+                      Text("Cambiar foto", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                  }
+                }
+              } else {
+                OutlinedButton(
+                  onClick = {
+                    mediaPicker.launch(
+                      PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                    )
+                  },
+                  enabled = !isProcessingMedia && !isModeratingMedia,
+                  shape = RoundedCornerShape(50),
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("change_post_media_button"),
+                ) {
+                  if (isProcessingMedia || isModeratingMedia) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (isModeratingMedia) "Analizando imagen con IA..." else "Procesando archivo...")
+                  } else {
+                    Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Cambiar foto o video")
+                  }
                 }
               }
             }
@@ -882,6 +1033,25 @@ fun PublishPostSheet(
             }
           }
         }
+
+        SimilarPetsRecommendationSection(
+          state = similarState,
+          sourceCategory = category,
+          isDraftMode = true,
+          onSelectMatch = onOpenSimilarPost,
+          onRetry = {
+            onSearchSimilar(
+              activePreviewBitmap,
+              category,
+              animalType,
+              pinLat,
+              pinLng,
+              title,
+              description,
+              editingPost?.id,
+            )
+          },
+        )
 
         if (formError != null) {
           Surface(
@@ -959,7 +1129,7 @@ fun PublishPostSheet(
               }
             }
           },
-          enabled = !isPublishing && !isProcessingMedia && !isModeratingMedia,
+          enabled = !isPublishing && !isProcessingMedia && !isModeratingMedia && !isRotatingMedia,
           shape = RoundedCornerShape(50),
           colors = ButtonDefaults.buttonColors(
             containerColor = CoralPrimary,
@@ -990,7 +1160,7 @@ fun PublishPostSheet(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
               text = when {
-                isProcessingMedia || isModeratingMedia -> "Validando archivo..."
+                isProcessingMedia || isModeratingMedia || isRotatingMedia -> "Validando archivo..."
                 isEditMode -> "Guardar cambios"
                 else -> "Publicar en el mapa"
               },

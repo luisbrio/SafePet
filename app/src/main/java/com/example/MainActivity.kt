@@ -1,6 +1,8 @@
 package com.example
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -35,7 +39,6 @@ import com.example.ui.screens.TermsAcceptanceScreen
 import com.example.ui.theme.CreamCanvas
 import com.example.ui.theme.SafePetTheme
 import com.example.util.LegalPreferences
-import com.example.util.MapLogoVariant
 import com.example.util.NearbyNotificationManager
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -49,14 +52,26 @@ class MainActivity : ComponentActivity() {
     return raw?.takeIf { SAFE_POST_ID_REGEX.matches(it) }
   }
 
+  private fun applyAdaptiveOrientation(configuration: Configuration) {
+    val targetOrientation = resolveRequestedOrientation(configuration)
+    if (requestedOrientation != targetOrientation) {
+      requestedOrientation = targetOrientation
+    }
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    applyAdaptiveOrientation(resources.configuration)
     configureAppCheck(this, intent)
     enableEdgeToEdge()
     NearbyNotificationManager.ensureChannel(this)
     pendingPostId = sanitizePostIdExtra(intent)
 
     setContent {
+      val configuration = LocalConfiguration.current
+      LaunchedEffect(configuration) {
+        applyAdaptiveOrientation(configuration)
+      }
       SafePetTheme {
         AppNavigation(
           initialOpenPostId = pendingPostId,
@@ -76,6 +91,24 @@ class MainActivity : ComponentActivity() {
 
   companion object {
     private val SAFE_POST_ID_REGEX = Regex("^[a-zA-Z0-9_\\-]{1,128}$")
+    internal const val TABLET_MIN_SMALLEST_WIDTH_DP = 600
+
+    internal fun isCompactPhoneScreen(configuration: Configuration): Boolean {
+      val smallestWidthDp = configuration.smallestScreenWidthDp
+      if (smallestWidthDp > 0) {
+        return smallestWidthDp < TABLET_MIN_SMALLEST_WIDTH_DP
+      }
+      return configuration.screenWidthDp < TABLET_MIN_SMALLEST_WIDTH_DP ||
+        configuration.screenHeightDp < TABLET_MIN_SMALLEST_WIDTH_DP
+    }
+
+    internal fun resolveRequestedOrientation(configuration: Configuration): Int {
+      return if (isCompactPhoneScreen(configuration)) {
+        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+      } else {
+        ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+      }
+    }
   }
 }
 
@@ -106,7 +139,7 @@ fun AppNavigation(
             modifier = Modifier
               .widthIn(max = 260.dp)
               .fillMaxWidth(0.62f)
-              .aspectRatio(MapLogoVariant.STICKER_R.aspectRatio)
+              .aspectRatio(776f / 224f)
               .testTag("splash_loading_logo"),
           )
         }

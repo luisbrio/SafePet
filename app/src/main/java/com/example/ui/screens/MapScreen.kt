@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,6 +62,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocationOn
@@ -96,7 +96,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -106,7 +105,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -135,6 +133,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.ai.ScannedPostDraft
 import com.example.auth.AuthManager
 import com.example.data.model.AdoptionPost
 import com.example.data.model.PetPost
@@ -160,6 +159,7 @@ import com.example.ui.components.rememberTuxedoCatController
 import com.example.ui.theme.AuthLogoTerracotta
 import com.example.ui.theme.CoralDeepInk
 import com.example.ui.theme.CoralPastelContainer
+import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.CreamCanvas
 import com.example.ui.theme.DeepCharcoalInk
 import com.example.ui.theme.EspressoInk
@@ -179,9 +179,6 @@ import com.example.util.CompanionPet
 import com.example.util.CompanionPreferences
 import com.example.util.GeoPointData
 import com.example.util.LocationHelper
-import com.example.util.LogoTestPreferences
-import com.example.util.MapLogoVariant
-import com.example.util.MediaHelper
 import com.example.util.NearbyNotificationManager
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -207,6 +204,7 @@ private enum class ActiveOverlaySheet {
   ADOPTION_CHAT,
   DIRECT_CHAT,
   LEGAL_TERMS,
+  POSTER_SCANNER,
 }
 
 private data class ReportTargetState(
@@ -286,6 +284,8 @@ fun MainFeatureScreen(
   val activeChatMessagesState by adoptionViewModel.activeMessages.collectAsStateWithLifecycle()
   val directUiState by directChatViewModel.uiState.collectAsStateWithLifecycle()
   val directMessagesState by directChatViewModel.activeMessages.collectAsStateWithLifecycle()
+  val draftSimilarState by viewModel.draftSimilarState.collectAsStateWithLifecycle()
+  val detailSimilarState by viewModel.detailSimilarState.collectAsStateWithLifecycle()
 
   var currentTab by remember { mutableStateOf(MainTab.MAP) }
   var activeSheet by remember { mutableStateOf(ActiveOverlaySheet.NONE) }
@@ -294,6 +294,8 @@ fun MainFeatureScreen(
   var publishGpsAcquired by remember { mutableStateOf(false) }
   var editingPost by remember { mutableStateOf<PetPost?>(null) }
   var editingAdoption by remember { mutableStateOf<AdoptionPost?>(null) }
+  var scannedPostDraft by remember { mutableStateOf<ScannedPostDraft?>(null) }
+  var previewMatchedPostId by remember { mutableStateOf<String?>(null) }
 
   var pendingBlockTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
   var pendingReportTarget by remember { mutableStateOf<ReportTargetState?>(null) }
@@ -306,8 +308,6 @@ fun MainFeatureScreen(
   val snackbarHostState = remember { SnackbarHostState() }
   val selectedCompanion by CompanionPreferences.companionPetFlow(context)
     .collectAsStateWithLifecycle(initialValue = CompanionPet.CAT)
-  val selectedMapLogo by LogoTestPreferences.mapLogoVariantFlow(context)
-    .collectAsStateWithLifecycle(initialValue = MapLogoVariant.STICKER_R)
   val tuxedoCatController = rememberTuxedoCatController()
   val isCatCompanionVisible = activeSheet == ActiveOverlaySheet.NONE &&
     currentTab != MainTab.MESSAGES &&
@@ -389,6 +389,7 @@ fun MainFeatureScreen(
   fun launchPublishFlow(targetSheet: ActiveOverlaySheet) {
     if (targetSheet == ActiveOverlaySheet.PUBLISH) {
       editingPost = null
+      scannedPostDraft = null
     } else if (targetSheet == ActiveOverlaySheet.ADOPTION_PUBLISH) {
       editingAdoption = null
     }
@@ -467,6 +468,12 @@ fun MainFeatureScreen(
     val msg = uiState.bannerMessage ?: return@LaunchedEffect
     snackbarHostState.showSnackbar(msg)
     viewModel.clearBanner()
+  }
+
+  LaunchedEffect(adoptionUiState.allAdoptions) {
+    if (adoptionUiState.allAdoptions.isNotEmpty()) {
+      adoptionViewModel.checkAdoptionLifecycle(context, adoptionUiState.allAdoptions)
+    }
   }
 
   LaunchedEffect(adoptionUiState.bannerMessage) {
@@ -623,33 +630,14 @@ fun MainFeatureScreen(
               val selectedPost = uiState.selectedPost
 
               if (!uiState.isListMode && selectedPost == null && activeSheet == ActiveOverlaySheet.NONE) {
-                // Active posts count pill (bottom center above bottom bar)
-                val activeCount = uiState.visiblePosts.size
-                Surface(
-                  color = Color.White.copy(alpha = 0.96f),
-                  shape = RoundedCornerShape(50),
-                  shadowElevation = 4.dp,
-                  border = BorderStroke(1.dp, SoftClayOutline.copy(alpha = 0.65f)),
-                  modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = bottomOverlayClearance)
-                    .testTag("active_posts_count_pill"),
-                ) {
-                  Text(
-                    text = if (activeCount == 1) "1 publicación activa" else "$activeCount publicaciones activas",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                      fontWeight = FontWeight.SemiBold,
-                      fontSize = 13.sp,
-                    ),
-                    color = EspressoInk,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                  )
-                }
-
-                // GPS Recenter circular white FAB (bottom right above bottom bar)
-                FloatingActionButton(
-                  onClick = {
+                MapBottomOverlayControls(
+                  activeCount = uiState.visiblePosts.size,
+                  onScanPosterClick = {
+                    editingPost = null
+                    scannedPostDraft = null
+                    activeSheet = ActiveOverlaySheet.POSTER_SCANNER
+                  },
+                  onRecenterGpsClick = {
                     if (hasLocationPermission()) {
                       viewModel.refreshUserGpsLocation { geo ->
                         cameraTarget = geo
@@ -664,23 +652,12 @@ fun MainFeatureScreen(
                       )
                     }
                   },
-                  containerColor = Color.White,
-                  contentColor = GpsBlueAccent,
-                  shape = CircleShape,
-                  elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
                   modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(end = 16.dp, bottom = bottomOverlayClearance)
-                    .size(48.dp)
-                    .testTag("recenter_gps_button"),
-                ) {
-                  Icon(
-                    imageVector = Icons.Rounded.MyLocation,
-                    contentDescription = "Centrar en mi ubicación GPS",
-                    modifier = Modifier.size(22.dp),
-                  )
-                }
+                    .padding(horizontal = 16.dp, vertical = 0.dp)
+                    .padding(bottom = bottomOverlayClearance),
+                )
               }
 
               // Selected Pin Preview Card
@@ -771,7 +748,6 @@ fun MainFeatureScreen(
             ) {
               SafePetTopModeHeader(
                 currentTab = currentTab,
-                logoVariant = selectedMapLogo,
                 photoUrl = uiState.userProfile?.photoUrl,
                 onSelectMapTab = { currentTab = MainTab.MAP },
                 onSelectAdoptionTab = { currentTab = MainTab.ADOPTION },
@@ -860,71 +836,189 @@ fun MainFeatureScreen(
     when (activeSheet) {
       ActiveOverlaySheet.PUBLISH -> {
         val currentEdit = editingPost
-        PublishPostSheet(
-          initialLocation = currentEdit?.let {
-            GeoPointData(it.latitude, it.longitude, it.locationLabel)
-          } ?: publishInitialGeo,
-          isGpsAcquired = if (currentEdit != null) !currentEdit.manualLocation else publishGpsAcquired,
-          isPublishing = uiState.isPublishing,
-          editingPost = currentEdit,
-          onRequestRefreshGps = { onResult ->
-            if (hasLocationPermission()) {
-              viewModel.refreshUserGpsLocation { geo -> onResult(geo) }
+        val allPosts = (uiState.postsState as? UiState.Success)?.data.orEmpty()
+        val previewMatchedPost = previewMatchedPostId?.let { targetId ->
+          allPosts.firstOrNull { it.id == targetId }
+        }
+
+        LaunchedEffect(previewMatchedPost?.id) {
+          val matchTarget = previewMatchedPost
+          if (matchTarget != null) {
+            viewModel.selectPost(matchTarget.id)
+            viewModel.loadSimilarPostsForDetail(matchTarget)
+          }
+        }
+
+        Box(modifier = Modifier.fillMaxSize()) {
+          PublishPostSheet(
+            initialLocation = currentEdit?.let {
+              GeoPointData(it.latitude, it.longitude, it.locationLabel)
+            } ?: scannedPostDraft?.locationGeo ?: publishInitialGeo,
+            isGpsAcquired = if (currentEdit != null) {
+              !currentEdit.manualLocation
+            } else if (scannedPostDraft != null) {
+              !scannedPostDraft!!.isManualLocation
             } else {
-              locationPermissionLauncher.launch(
-                arrayOf(
-                  Manifest.permission.ACCESS_FINE_LOCATION,
-                  Manifest.permission.ACCESS_COARSE_LOCATION,
+              publishGpsAcquired
+            },
+            isPublishing = uiState.isPublishing,
+            editingPost = currentEdit,
+            initialDraft = if (currentEdit == null) scannedPostDraft else null,
+            onRequestRefreshGps = { onResult ->
+              if (hasLocationPermission()) {
+                viewModel.refreshUserGpsLocation { geo -> onResult(geo) }
+              } else {
+                locationPermissionLauncher.launch(
+                  arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                  )
                 )
+              }
+            },
+            onPublish = { category, animalType, title, desc, lat, lng, label, isManual, media ->
+              viewModel.publishPost(
+                category = category,
+                animalType = animalType,
+                title = title,
+                description = desc,
+                latitude = lat,
+                longitude = lng,
+                locationLabel = label,
+                isManualLocation = isManual,
+                media = media,
+                onSuccess = {
+                  viewModel.clearDraftSimilarity()
+                  previewMatchedPostId = null
+                  scannedPostDraft = null
+                  cameraTarget = GeoPointData(lat, lng, label)
+                  cameraMoveNonce++
+                  activeSheet = ActiveOverlaySheet.NONE
+                  tuxedoCatController.nudgeCuriosity()
+                },
               )
-            }
-          },
-          onPublish = { category, animalType, title, desc, lat, lng, label, isManual, media ->
-            viewModel.publishPost(
-              category = category,
-              animalType = animalType,
-              title = title,
-              description = desc,
-              latitude = lat,
-              longitude = lng,
-              locationLabel = label,
-              isManualLocation = isManual,
-              media = media,
-              onSuccess = {
-                cameraTarget = GeoPointData(lat, lng, label)
+            },
+            onSaveEdit = { postId, category, animalType, title, desc, status, lat, lng, label, isManual, mediaType, mediaBase64, thumbBase64 ->
+              viewModel.updatePost(
+                postId = postId,
+                category = category,
+                animalType = animalType,
+                title = title,
+                description = desc,
+                status = status,
+                latitude = lat,
+                longitude = lng,
+                locationLabel = label,
+                isManualLocation = isManual,
+                mediaType = mediaType,
+                mediaBase64 = mediaBase64,
+                thumbnailBase64 = thumbBase64,
+                onSuccess = {
+                  viewModel.clearDraftSimilarity()
+                  previewMatchedPostId = null
+                  scannedPostDraft = null
+                  cameraTarget = GeoPointData(lat, lng, label)
+                  cameraMoveNonce++
+                  editingPost = null
+                  activeSheet = ActiveOverlaySheet.DETAIL
+                },
+              )
+            },
+            similarState = draftSimilarState,
+            onSearchSimilar = { bmp, cat, animal, lat, lng, titleHint, descHint, excludeId ->
+              viewModel.searchSimilarForDraft(
+                bitmap = bmp,
+                category = cat,
+                animalType = animal,
+                latitude = lat,
+                longitude = lng,
+                titleHint = titleHint,
+                descriptionHint = descHint,
+                excludePostId = excludeId,
+              )
+            },
+            onOpenSimilarPost = { matchedPost ->
+              previewMatchedPostId = matchedPost.id
+            },
+            onDismiss = {
+              val wasEditing = editingPost != null
+              editingPost = null
+              scannedPostDraft = null
+              previewMatchedPostId = null
+              viewModel.clearDraftSimilarity()
+              activeSheet = if (wasEditing) ActiveOverlaySheet.DETAIL else ActiveOverlaySheet.NONE
+            },
+          )
+
+          if (previewMatchedPost != null) {
+            PostDetailSheet(
+              post = previewMatchedPost,
+              currentUserId = currentUserId,
+              userLocation = uiState.userLocation,
+              commentsState = commentsState,
+              isSubmittingComment = uiState.isSubmittingComment,
+              alreadyReported = previewMatchedPost.id in uiState.reportedPostIds,
+              onSendComment = { text, onSent ->
+                viewModel.submitComment(previewMatchedPost, text, onSent)
+              },
+              onMarkResolved = { postId -> viewModel.markPostResolved(postId) },
+              onExtendExpiry = { targetPost -> viewModel.extendPostExpiry(targetPost) },
+              onEditPost = { targetPost ->
+                previewMatchedPostId = null
+                editingPost = targetPost
+                activeSheet = ActiveOverlaySheet.PUBLISH
+              },
+              onDeletePost = { postId ->
+                viewModel.deletePost(postId) { previewMatchedPostId = null }
+              },
+              onReportPost = { reason, details ->
+                viewModel.reportPost(previewMatchedPost.id, reason, details) {
+                  previewMatchedPostId = null
+                }
+              },
+              onCenterOnMap = { targetPost ->
+                previewMatchedPostId = null
+                editingPost = null
+                viewModel.clearDraftSimilarity()
+                if (uiState.isListMode) viewModel.toggleListMode()
+                cameraTarget = GeoPointData(targetPost.latitude, targetPost.longitude, targetPost.locationLabel)
                 cameraMoveNonce++
                 activeSheet = ActiveOverlaySheet.NONE
-                tuxedoCatController.nudgeCuriosity()
+              },
+              onUserClick = { uid, name ->
+                chatReturnSheet = ActiveOverlaySheet.PUBLISH
+                directChatViewModel.openUserQuickProfile(uid, name)
+              },
+              similarState = detailSimilarState,
+              onRefreshSimilar = { target ->
+                viewModel.loadSimilarPostsForDetail(target, forceRefresh = true)
+              },
+              onOpenSimilarPost = { nextMatch ->
+                previewMatchedPostId = nextMatch.id
+              },
+              onDismiss = {
+                previewMatchedPostId = null
+                viewModel.selectPost(null)
               },
             )
-          },
-          onSaveEdit = { postId, category, animalType, title, desc, status, lat, lng, label, isManual, mediaType, mediaBase64, thumbBase64 ->
-            viewModel.updatePost(
-              postId = postId,
-              category = category,
-              animalType = animalType,
-              title = title,
-              description = desc,
-              status = status,
-              latitude = lat,
-              longitude = lng,
-              locationLabel = label,
-              isManualLocation = isManual,
-              mediaType = mediaType,
-              mediaBase64 = mediaBase64,
-              thumbnailBase64 = thumbBase64,
-              onSuccess = {
-                cameraTarget = GeoPointData(lat, lng, label)
-                cameraMoveNonce++
-                editingPost = null
-                activeSheet = ActiveOverlaySheet.DETAIL
-              },
-            )
+          }
+        }
+      }
+
+      ActiveOverlaySheet.POSTER_SCANNER -> {
+        PosterScannerSheet(
+          initialLocation = uiState.userLocation ?: GeoPointData(-33.4372, -70.6506, "Ubicación manual"),
+          onUseDraft = { draft ->
+            editingPost = null
+            scannedPostDraft = draft
+            if (draft.locationGeo != null) {
+              publishInitialGeo = draft.locationGeo
+              publishGpsAcquired = !draft.isManualLocation
+            }
+            activeSheet = ActiveOverlaySheet.PUBLISH
           },
           onDismiss = {
-            val wasEditing = editingPost != null
-            editingPost = null
-            activeSheet = if (wasEditing) ActiveOverlaySheet.DETAIL else ActiveOverlaySheet.NONE
+            activeSheet = ActiveOverlaySheet.NONE
           },
         )
       }
@@ -934,6 +1028,9 @@ fun MainFeatureScreen(
         if (post == null) {
           activeSheet = ActiveOverlaySheet.NONE
         } else {
+          LaunchedEffect(post.id) {
+            viewModel.loadSimilarPostsForDetail(post)
+          }
           PostDetailSheet(
             post = post,
             currentUserId = currentUserId,
@@ -945,6 +1042,7 @@ fun MainFeatureScreen(
               viewModel.submitComment(post, text, onSent)
             },
             onMarkResolved = { postId -> viewModel.markPostResolved(postId) },
+            onExtendExpiry = { targetPost -> viewModel.extendPostExpiry(targetPost) },
             onEditPost = { targetPost ->
               editingPost = targetPost
               activeSheet = ActiveOverlaySheet.PUBLISH
@@ -965,6 +1063,13 @@ fun MainFeatureScreen(
             },
             onUserClick = { uid, name ->
               directChatViewModel.openUserQuickProfile(uid, name)
+            },
+            similarState = detailSimilarState,
+            onRefreshSimilar = { target ->
+              viewModel.loadSimilarPostsForDetail(target, forceRefresh = true)
+            },
+            onOpenSimilarPost = { matchedPost ->
+              viewModel.selectPost(matchedPost.id)
             },
             onDismiss = { activeSheet = ActiveOverlaySheet.NONE },
           )
@@ -1043,12 +1148,6 @@ fun MainFeatureScreen(
           onSelectCompanion = { chosenPet ->
             scope.launch {
               CompanionPreferences.setCompanionPet(context, chosenPet)
-            }
-          },
-          selectedMapLogo = selectedMapLogo,
-          onSelectMapLogo = { chosenLogo ->
-            scope.launch {
-              LogoTestPreferences.setMapLogoVariant(context, chosenLogo)
             }
           },
         )
@@ -1153,6 +1252,9 @@ fun MainFeatureScreen(
             },
             onMarkAsAdopted = { adoptionId ->
               adoptionViewModel.markAsAdopted(adoptionId)
+            },
+            onExtendExpiry = { targetAdoption ->
+              adoptionViewModel.extendAdoptionExpiry(targetAdoption)
             },
             onEditAdoption = { targetAdoption ->
               editingAdoption = targetAdoption
@@ -1405,25 +1507,11 @@ fun MainFeatureScreen(
 @Composable
 private fun SafePetTopModeHeader(
   currentTab: MainTab,
-  logoVariant: MapLogoVariant,
   photoUrl: String?,
   onSelectMapTab: () -> Unit,
   onSelectAdoptionTab: () -> Unit,
   onOpenProfile: () -> Unit,
 ) {
-  val context = LocalContext.current
-  val classicWordmarkBitmap by produceState<Bitmap?>(initialValue = null, context, logoVariant) {
-    value = if (logoVariant == MapLogoVariant.CLASSIC) {
-      MediaHelper.decodeTransparentEdgeCutout(
-        context = context,
-        drawableResId = R.drawable.img_safepet_wordmark,
-        maxDimension = 420,
-      )
-    } else {
-      null
-    }
-  }
-
   BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
     val isCompactHeader = maxWidth < 390.dp
     val logoWidth = (maxWidth * 0.25f).coerceIn(82.dp, 114.dp)
@@ -1442,38 +1530,15 @@ private fun SafePetTopModeHeader(
           .width(logoWidth)
           .testTag("main_top_wordmark"),
       ) {
-        when (logoVariant) {
-          MapLogoVariant.STICKER_R -> {
-            Image(
-              painter = painterResource(id = R.drawable.img_safepet_wordmark_sticker),
-              contentDescription = stringResource(R.string.app_name),
-              contentScale = ContentScale.Fit,
-              modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(logoVariant.aspectRatio)
-                .testTag("main_top_wordmark_sticker"),
-            )
-          }
-          MapLogoVariant.CLASSIC -> {
-            if (classicWordmarkBitmap != null) {
-              Image(
-                bitmap = classicWordmarkBitmap!!.asImageBitmap(),
-                contentDescription = stringResource(R.string.app_name),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .aspectRatio(logoVariant.aspectRatio)
-                  .testTag("main_top_wordmark_classic"),
-              )
-            } else {
-              Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                color = AuthLogoTerracotta,
-              )
-            }
-          }
-        }
+        Image(
+          painter = painterResource(id = R.drawable.img_safepet_wordmark_sticker),
+          contentDescription = stringResource(R.string.app_name),
+          contentScale = ContentScale.Fit,
+          modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(776f / 224f)
+            .testTag("main_top_wordmark_sticker"),
+        )
       }
 
       // Center [Mapa | Adopción] pill switcher with animated sliding terracotta indicator
@@ -1918,6 +1983,112 @@ private fun VetClinicsFloatingTogglePill(
               .offset(x = thumbOffset)
               .size(14.dp),
           ) {}
+        }
+      }
+    }
+  }
+}
+
+@Composable
+internal fun MapBottomOverlayControls(
+  activeCount: Int,
+  onScanPosterClick: () -> Unit,
+  onRecenterGpsClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  BoxWithConstraints(
+    modifier = modifier.fillMaxWidth(),
+  ) {
+    val useCompactCount = maxWidth < 430.dp
+    val countText = when {
+      useCompactCount && activeCount == 1 -> "1 activa"
+      useCompactCount -> "$activeCount activas"
+      activeCount == 1 -> "1 publicación activa"
+      else -> "$activeCount publicaciones activas"
+    }
+
+    Column(
+      horizontalAlignment = Alignment.End,
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+      modifier = Modifier.fillMaxWidth(),
+    ) {
+      FloatingActionButton(
+        onClick = onRecenterGpsClick,
+        shape = CircleShape,
+        containerColor = Color.White,
+        contentColor = GpsBlueAccent,
+        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
+        modifier = Modifier
+          .size(48.dp)
+          .testTag("recenter_gps_button"),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.MyLocation,
+          contentDescription = "Centrar en mi ubicación GPS",
+          modifier = Modifier.size(22.dp),
+        )
+      }
+
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Surface(
+          color = Color.White.copy(alpha = 0.96f),
+          shape = RoundedCornerShape(50),
+          shadowElevation = 4.dp,
+          border = BorderStroke(1.dp, SoftClayOutline.copy(alpha = 0.65f)),
+          modifier = Modifier
+            .weight(1f, fill = false)
+            .testTag("active_posts_count_pill"),
+        ) {
+          Text(
+            text = countText,
+            style = MaterialTheme.typography.labelLarge.copy(
+              fontWeight = FontWeight.SemiBold,
+              fontSize = 13.sp,
+            ),
+            color = EspressoInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+          )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Surface(
+          color = CoralPrimary,
+          contentColor = Color.White,
+          shape = RoundedCornerShape(50),
+          shadowElevation = 6.dp,
+          modifier = Modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onScanPosterClick)
+            .testTag("scan_poster_map_button"),
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.DocumentScanner,
+              contentDescription = "Escanear cartel de mascota",
+              modifier = Modifier.size(19.dp),
+            )
+            Text(
+              text = "Escanear cartel",
+              style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+              ),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
         }
       }
     }

@@ -958,6 +958,7 @@ class MapScreenStartupTest {
 
   @Test
   fun termsAcceptanceScreen_containsCreatorDisclaimerStrictUsesChileLawAndLey21020Link() {
+    assertEquals("1.1", com.example.util.LegalPreferences.CURRENT_TERMS_VERSION)
     assertEquals(
       "https://www.bcn.cl/leychile/navegar?idNorma=1106037",
       com.example.util.LegalPreferences.LEY_21020_URL,
@@ -973,6 +974,8 @@ class MapScreenStartupTest {
     }
     composeRule.waitForIdle()
 
+    composeRule.onNodeWithText("Chile • v1.1").assertIsDisplayed()
+
     composeRule.onNodeWithTag("terms_scroll_list")
       .performScrollToNode(hasText("1. Finalidad Exclusiva y Uso Permitido"))
     composeRule.onNodeWithText("1. Finalidad Exclusiva y Uso Permitido").assertIsDisplayed()
@@ -980,14 +983,60 @@ class MapScreenStartupTest {
     composeRule.onNodeWithTag("terms_scroll_list")
       .performScrollToNode(hasText("2. Descargo Total de Responsabilidad del Creador"))
     composeRule.onNodeWithText("2. Descargo Total de Responsabilidad del Creador").assertIsDisplayed()
+    composeRule.onNodeWithText(
+      "Responsabilidad exclusiva del usuario por el contenido publicado",
+      substring = true,
+    ).assertIsDisplayed()
+    composeRule.onNodeWithText(
+      "derechos de autor o permisos necesarios",
+      substring = true,
+    ).assertIsDisplayed()
 
     composeRule.onNodeWithTag("terms_scroll_list")
       .performScrollToNode(hasText("4. Ley N° 21.020 de Tenencia Responsable (Chile)"))
     composeRule.onNodeWithText("4. Ley N° 21.020 de Tenencia Responsable (Chile)").assertIsDisplayed()
 
     composeRule.onNodeWithTag("terms_scroll_list")
+      .performScrollToNode(hasText("5. Privacidad, Geolocalización y Seguridad Personal"))
+    composeRule.onNodeWithText("5. Privacidad, Geolocalización y Seguridad Personal").assertIsDisplayed()
+    composeRule.onNodeWithText(
+      "no vende, cede ni comparte tus fotos ni videos con terceros con fines comerciales o publicitarios",
+      substring = true,
+    ).assertIsDisplayed()
+    composeRule.onNodeWithText(
+      "Tras 14 días de inactividad",
+      substring = true,
+    ).assertIsDisplayed()
+    composeRule.onNodeWithText(
+      "+7 días por extensión",
+      substring = true,
+    ).assertIsDisplayed()
+
+    composeRule.onNodeWithTag("terms_scroll_list")
       .performScrollToNode(hasText("7. Capacidad Legal, Legislación Chilena y Jurisdicción"))
     composeRule.onNodeWithText("7. Capacidad Legal, Legislación Chilena y Jurisdicción").assertIsDisplayed()
+
+    composeRule.onNodeWithText(
+      "Términos y Condiciones (v1.1)",
+      substring = true,
+    ).assertIsDisplayed()
+  }
+
+  @Test
+  fun termsAcceptanceScreen_readOnlyModeDisplaysVersion11Badge() {
+    composeRule.setContent {
+      SafePetTheme {
+        com.example.ui.screens.TermsAcceptanceScreen(
+          isReadOnly = true,
+          onBack = {},
+        )
+      }
+    }
+    composeRule.waitForIdle()
+
+    composeRule.onNodeWithText(
+      "Términos vigentes aceptados (v1.1 • Legislación de Chile)",
+    ).assertIsDisplayed()
   }
 
   @Test
@@ -2054,5 +2103,277 @@ class MapScreenStartupTest {
         controller.yOffsetDpAnim.value == 0f
     }
     assertEquals(0f, controller.yOffsetDpAnim.value, 0.5f)
+  }
+
+  @Test
+  @Config(sdk = [36], qualifiers = "w360dp-h800dp-mdpi")
+  fun mapBottomOverlayControls_matchesMockupLayoutAndCompactCountOnNarrowWidth() {
+    var scanClicks = 0
+    var gpsClicks = 0
+
+    composeRule.setContent {
+      SafePetTheme {
+        androidx.compose.foundation.layout.Box(
+          modifier = androidx.compose.ui.Modifier.size(width = 360.dp, height = 240.dp),
+        ) {
+          com.example.ui.screens.MapBottomOverlayControls(
+            activeCount = 4,
+            onScanPosterClick = { scanClicks++ },
+            onRecenterGpsClick = { gpsClicks++ },
+          )
+        }
+      }
+    }
+    composeRule.waitForIdle()
+
+    composeRule.onNodeWithText("4 activas").assertIsDisplayed()
+    val countBounds = composeRule.onNodeWithTag("active_posts_count_pill").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+    val scanBounds = composeRule.onNodeWithTag("scan_poster_map_button").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+    val gpsBounds = composeRule.onNodeWithTag("recenter_gps_button").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+    // Same horizontal row, non-overlapping: count pill on the left, scan button on the right
+    org.junit.Assert.assertTrue(
+      "Expected count pill right (${countBounds.right}) <= scan button left (${scanBounds.left})",
+      countBounds.right <= scanBounds.left + 1f,
+    )
+    org.junit.Assert.assertTrue(
+      "Expected count pill and scan button on the same row (centerY diff=${kotlin.math.abs(countBounds.center.y - scanBounds.center.y)})",
+      kotlin.math.abs(countBounds.center.y - scanBounds.center.y) < 12f,
+    )
+    // Circular GPS FAB floats directly above the right-aligned scan button
+    org.junit.Assert.assertTrue(
+      "Expected GPS FAB bottom (${gpsBounds.bottom}) <= scan button top (${scanBounds.top})",
+      gpsBounds.bottom <= scanBounds.top + 1f,
+    )
+    org.junit.Assert.assertTrue(
+      "Expected GPS FAB aligned to the right above scan button (gps.center.x=${gpsBounds.center.x}, count.right=${countBounds.right})",
+      gpsBounds.center.x > countBounds.right,
+    )
+
+    composeRule.onNodeWithTag("scan_poster_map_button").performClick()
+    composeRule.onNodeWithTag("recenter_gps_button").performClick()
+    composeRule.waitForIdle()
+    assertEquals(1, scanClicks)
+    assertEquals(1, gpsClicks)
+  }
+
+  @Test
+  @Config(sdk = [36], qualifiers = "w600dp-h800dp-mdpi")
+  fun mapBottomOverlayControls_usesFullLabelOnWideWidth() {
+    composeRule.setContent {
+      SafePetTheme {
+        androidx.compose.foundation.layout.Box(
+          modifier = androidx.compose.ui.Modifier.size(width = 480.dp, height = 240.dp),
+        ) {
+          com.example.ui.screens.MapBottomOverlayControls(
+            activeCount = 4,
+            onScanPosterClick = {},
+            onRecenterGpsClick = {},
+          )
+        }
+      }
+    }
+    composeRule.waitForIdle()
+
+    composeRule.onNodeWithText("4 publicaciones activas").assertIsDisplayed()
+    composeRule.onNodeWithTag("scan_poster_map_button").assertIsDisplayed()
+    composeRule.onNodeWithTag("recenter_gps_button").assertIsDisplayed()
+  }
+
+  @Test
+  @Config(sdk = [36], qualifiers = "w360dp-h800dp-mdpi")
+  fun mapBottomOverlayControls_usesSingularCompactLabelForOnePost() {
+    composeRule.setContent {
+      SafePetTheme {
+        androidx.compose.foundation.layout.Box(
+          modifier = androidx.compose.ui.Modifier.size(width = 360.dp, height = 240.dp),
+        ) {
+          com.example.ui.screens.MapBottomOverlayControls(
+            activeCount = 1,
+            onScanPosterClick = {},
+            onRecenterGpsClick = {},
+          )
+        }
+      }
+    }
+    composeRule.waitForIdle()
+
+    composeRule.onNodeWithText("1 activa").assertIsDisplayed()
+  }
+
+  @Test
+  fun profileSheet_hidesRemovedLogoSelectorOption() {
+    composeRule.setContent {
+      SafePetTheme {
+        com.example.ui.screens.ProfileSheet(
+          currentUserId = "user_logo_check",
+          userEmail = "vecino@safepet.cl",
+          userProfile = null,
+          allPosts = emptyList(),
+          onSaveProfile = { _, _ -> },
+          onSelectPost = {},
+          onSignOut = {},
+          onDismiss = {},
+        )
+      }
+    }
+    composeRule.waitForIdle()
+
+    org.junit.Assert.assertTrue(
+      composeRule.onAllNodesWithTag("logo_selector_card").fetchSemanticsNodes().isEmpty(),
+    )
+    org.junit.Assert.assertTrue(
+      composeRule.onAllNodesWithText("Logo del mapa (prueba)").fetchSemanticsNodes().isEmpty(),
+    )
+    composeRule.onNodeWithTag("profile_lazy_column")
+      .performScrollToNode(androidx.compose.ui.test.hasTestTag("companion_selector_card"))
+    composeRule.onNodeWithTag("companion_selector_card").assertIsDisplayed()
+  }
+
+  @Test
+  fun publishAndEditFlows_rotateNewAndExistingImages90DegreesAndPersistRotatedOutput() {
+    val landscapeBmp = android.graphics.Bitmap.createBitmap(160, 80, android.graphics.Bitmap.Config.ARGB_8888).apply {
+      eraseColor(android.graphics.Color.rgb(214, 108, 68))
+    }
+    val pngBytes = java.io.ByteArrayOutputStream()
+    landscapeBmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, pngBytes)
+    val landscapeBase64 = android.util.Base64.encodeToString(pngBytes.toByteArray(), android.util.Base64.NO_WRAP)
+
+    val draftMedia = com.example.util.PreparedMedia.Image(
+      base64 = landscapeBase64,
+      previewBitmap = landscapeBmp,
+    )
+    val scannedDraft = com.example.ai.ScannedPostDraft(
+      category = PostCategory.LOST,
+      animalType = AnimalType.DOG,
+      title = "Perrito de lado",
+      description = "Foto tomada de costado, probando rotación.",
+      locationGeo = GeoPointData(-33.4372, -70.6506, "Santiago"),
+      isManualLocation = false,
+      media = draftMedia,
+    )
+    val existingPost = PetPost(
+      id = "post_rotate_1",
+      authorId = "author_rotate",
+      category = PostCategory.LOST.key,
+      animalType = AnimalType.DOG.key,
+      title = "Aviso con foto existente",
+      description = "Publicación existente con foto lateral.",
+      latitude = -33.4372,
+      longitude = -70.6506,
+      locationLabel = "Santiago",
+      mediaType = "image",
+      mediaBase64 = landscapeBase64,
+    )
+    val existingAdoption = com.example.data.model.AdoptionPost(
+      id = "adopt_rotate_1",
+      authorId = "author_rotate",
+      petName = "Toby",
+      animalType = com.example.data.model.AdoptionAnimalType.DOG.key,
+      description = "Perrito con foto girada para editar.",
+      latitude = -33.4372,
+      longitude = -70.6506,
+      locationLabel = "Santiago",
+      photoBase64 = landscapeBase64,
+    )
+
+    var publishedNewPostMedia: com.example.util.PreparedMedia.Image? = null
+    var savedEditPostBase64: String? = null
+    var savedEditAdoptionBase64: String? = null
+    var mode by mutableStateOf("new_post")
+
+    composeRule.setContent {
+      SafePetTheme {
+        when (mode) {
+          "new_post" -> {
+            com.example.ui.screens.PublishPostSheet(
+              initialLocation = GeoPointData(-33.4372, -70.6506, "Santiago"),
+              isGpsAcquired = true,
+              isPublishing = false,
+              initialDraft = scannedDraft,
+              onRequestRefreshGps = {},
+              onPublish = { _, _, _, _, _, _, _, _, media ->
+                publishedNewPostMedia = media as? com.example.util.PreparedMedia.Image
+              },
+              onDismiss = {},
+            )
+          }
+          "edit_post" -> {
+            com.example.ui.screens.PublishPostSheet(
+              initialLocation = GeoPointData(-33.4372, -70.6506, "Santiago"),
+              isGpsAcquired = false,
+              isPublishing = false,
+              editingPost = existingPost,
+              onRequestRefreshGps = {},
+              onPublish = { _, _, _, _, _, _, _, _, _ -> },
+              onSaveEdit = { _, _, _, _, _, _, _, _, _, _, _, mediaBase64, _ ->
+                savedEditPostBase64 = mediaBase64
+              },
+              onDismiss = {},
+            )
+          }
+          "edit_adoption" -> {
+            com.example.ui.screens.PublishAdoptionSheet(
+              initialLocation = GeoPointData(-33.4372, -70.6506, "Santiago"),
+              isGpsAcquired = false,
+              isPublishing = false,
+              editingAdoption = existingAdoption,
+              onRequestRefreshGps = {},
+              onPublish = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+              onSaveEdit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, photoBase64 ->
+                savedEditAdoptionBase64 = photoBase64
+              },
+              onDismiss = {},
+            )
+          }
+        }
+      }
+    }
+
+    // 1. New post: rotate uploaded image 90 degrees and publish
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      composeRule.onAllNodesWithTag("rotate_post_media_button").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeRule.onNodeWithTag("rotate_post_media_button").performScrollTo().assertIsDisplayed().performClick()
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      composeRule.onAllNodesWithText("Foto rotada 90° y optimizada (WebP, máx. 720 px).").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeRule.onNodeWithTag("submit_publish_button").performClick()
+    composeRule.waitForIdle()
+    org.junit.Assert.assertNotNull(publishedNewPostMedia)
+    assertEquals(80, publishedNewPostMedia!!.previewBitmap.width)
+    assertEquals(160, publishedNewPostMedia!!.previewBitmap.height)
+
+    // 2. Edit post: decode existing image, rotate 90 degrees, save edit
+    mode = "edit_post"
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      composeRule.onAllNodesWithTag("rotate_post_media_button").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeRule.onNodeWithTag("rotate_post_media_button").performScrollTo().assertIsDisplayed().performClick()
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      composeRule.onAllNodesWithText("Foto rotada 90° y optimizada (WebP, máx. 720 px).").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeRule.onNodeWithTag("submit_publish_button").performClick()
+    composeRule.waitForIdle()
+    val decodedPostEdit = com.example.util.MediaHelper.decodeBase64Bitmap(savedEditPostBase64)
+    org.junit.Assert.assertNotNull(decodedPostEdit)
+    assertEquals(80, decodedPostEdit!!.width)
+    assertEquals(160, decodedPostEdit.height)
+
+    // 3. Edit adoption: decode existing photo, rotate 90 degrees, save edit
+    mode = "edit_adoption"
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      composeRule.onAllNodesWithTag("rotate_adoption_photo_button").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeRule.onNodeWithTag("rotate_adoption_photo_button").performScrollTo().assertIsDisplayed().performClick()
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      composeRule.onAllNodesWithText("Foto optimizada (WebP, máx. 720 px) y verificada por IA.").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeRule.onNodeWithTag("submit_adoption_button").performClick()
+    composeRule.waitForIdle()
+    val decodedAdoptionEdit = com.example.util.MediaHelper.decodeBase64Bitmap(savedEditAdoptionBase64)
+    org.junit.Assert.assertNotNull(decodedAdoptionEdit)
+    assertEquals(80, decodedAdoptionEdit!!.width)
+    assertEquals(160, decodedAdoptionEdit.height)
   }
 }

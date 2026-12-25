@@ -108,6 +108,59 @@ object LocationHelper {
     }
   }
 
+  suspend fun forwardGeocodeAddress(
+    context: Context,
+    query: String,
+    biasCountry: String = "Chile",
+  ): GeoPointData? {
+    val cleanQuery = query.trim()
+    if (cleanQuery.length < 4 || !Geocoder.isPresent()) return null
+    val fullQuery = if (cleanQuery.contains(biasCountry, ignoreCase = true)) {
+      cleanQuery
+    } else {
+      "$cleanQuery, $biasCountry"
+    }
+    return try {
+      val geocoder = Geocoder(context, Locale.getDefault())
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        suspendCancellableCoroutine { cont ->
+          geocoder.getFromLocationName(
+            fullQuery,
+            1,
+            object : Geocoder.GeocodeListener {
+              override fun onGeocode(addresses: MutableList<android.location.Address>) {
+                val addr = addresses.firstOrNull()
+                if (cont.isActive) {
+                  cont.resume(
+                    addr?.let {
+                      GeoPointData(it.latitude, it.longitude, cleanQuery)
+                    }
+                  )
+                }
+              }
+
+              override fun onError(errorMessage: String?) {
+                if (cont.isActive) cont.resume(null)
+              }
+            },
+          )
+        }
+      } else {
+        withContext(Dispatchers.IO) {
+          @Suppress("DEPRECATION")
+          val addresses = geocoder.getFromLocationName(fullQuery, 1)
+          addresses?.firstOrNull()?.let {
+            GeoPointData(it.latitude, it.longitude, cleanQuery)
+          }
+        }
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      null
+    }
+  }
+
   fun distanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val earthRadiusKm = 6371.0
     val dLat = Math.toRadians(lat2 - lat1)

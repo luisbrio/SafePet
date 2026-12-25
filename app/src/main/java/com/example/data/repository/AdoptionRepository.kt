@@ -15,6 +15,9 @@ import com.example.data.model.ReportOutcome
 import com.example.data.model.ReportReason
 import com.example.data.remote.OperationType
 import com.example.data.remote.handleFirestoreError
+import com.example.data.storage.FirestoreInlineMediaStorage
+import com.example.util.ExpirationState
+import com.example.util.PostExpirationPolicy
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -71,6 +74,23 @@ class AdoptionRepository(
     )
   }
 
+  suspend fun fetchAdoptionsOnce(): Result<List<AdoptionPost>> = runCatching {
+    requireUserId()
+    try {
+      db.collection(COLLECTION_ADOPTIONS)
+        .whereIn("status", listOf("available", "adopted"))
+        .get()
+        .await()
+        .toObjects(AdoptionPost::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+        .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.LIST, COLLECTION_ADOPTIONS)
+      throw e
+    }
+  }
+
   suspend fun createAdoption(
     petName: String,
     animalType: AdoptionAnimalType,
@@ -115,7 +135,9 @@ class AdoptionRepository(
       put("longitude", longitude.coerceIn(-180.0, 180.0))
       put("locationLabel", locationLabel.trim().take(180))
       put("manualLocation", isManualLocation)
-      put("photoBase64", photoBase64)
+      putAll(FirestoreInlineMediaStorage.adoptionPhotoCreateFields(photoBase64 = photoBase64))
+      put("expiresAt", PostExpirationPolicy.initialExpiryTimestamp())
+      put("extensionCount", 0L)
       put("commentCount", 0L)
       put("reportCount", 0L)
       put("createdAt", FieldValue.serverTimestamp())
@@ -178,6 +200,9 @@ class AdoptionRepository(
       put("locationLabel", locationLabel.trim().take(180))
       put("manualLocation", isManualLocation)
       put("photoBase64", photoBase64)
+      if (status == "available") {
+        put("expiresAt", PostExpirationPolicy.initialExpiryTimestamp())
+      }
       put("updatedAt", FieldValue.serverTimestamp())
     }
     try {
@@ -206,6 +231,62 @@ class AdoptionRepository(
       handleFirestoreError(e, OperationType.UPDATE, docRef.path)
       throw e
     }
+  }
+
+  suspend fun extendAdoptionExpiry(adoption: AdoptionPost): Result<Long> = runCatching {
+    val uid = requireUserId()
+    require(adoption.authorId == uid) { "Solo el creador puede extender esta publicación." }
+    require(adoption.status == "available") { "Solo puedes extender adopciones disponibles." }
+    val currentExpiry = PostExpirationPolicy.effectiveExpiresAtMs(
+      adoption.expiresAt,
+      adoption.updatedAt,
+      adoption.createdAt,
+    )
+    val nextExpiryTs = PostExpirationPolicy.extendedExpiryTimestamp(currentExpiry)
+    val docRef = db.collection(COLLECTION_ADOPTIONS).document(adoption.id)
+    try {
+      docRef.update(
+        mapOf(
+          "expiresAt" to nextExpiryTs,
+          "extensionCount" to (adoption.extensionCount + 1L),
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+      ).await()
+      nextExpiryTs.toDate().time
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.UPDATE, docRef.path)
+      throw e
+    }
+  }
+
+  suspend fun closeAndPurgeExpiredAdoptions(
+    currentUserId: String,
+    adoptions: List<AdoptionPost>,
+  ): Int {
+    val nowMs = System.currentTimeMillis()
+    val expiredMine = adoptions.filter { adoption ->
+      adoption.authorId == currentUserId &&
+        adoption.id.isNotBlank() &&
+        PostExpirationPolicy.evaluateAdoption(adoption, nowMs) is ExpirationState.Expired
+    }
+    var purgedCount = 0
+    for (adoption in expiredMine) {
+      val updates = buildMap<String, Any> {
+        put("status", "adopted")
+        putAll(FirestoreInlineMediaStorage.adoptionPhotoPurgeFields())
+        put("updatedAt", FieldValue.serverTimestamp())
+      }
+      runCatching {
+        db.collection(COLLECTION_ADOPTIONS).document(adoption.id).update(updates).await()
+        purgedCount++
+      }.onFailure { e ->
+        if (e is CancellationException) throw e
+        handleFirestoreError(e, OperationType.UPDATE, "$COLLECTION_ADOPTIONS/${adoption.id}")
+      }
+    }
+    return purgedCount
   }
 
   suspend fun deleteAdoption(adoptionId: String): Result<Unit> = runCatching {

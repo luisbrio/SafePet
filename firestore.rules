@@ -79,14 +79,22 @@ service cloud.firestore {
                (
                  data.mediaType == 'none' &&
                  (!('mediaBase64' in data) || data.mediaBase64 == null) &&
-                 (!('thumbnailBase64' in data) || data.thumbnailBase64 == null)
+                 (!('thumbnailBase64' in data) || data.thumbnailBase64 == null) &&
+                 (!('mediaUrl' in data) || data.mediaUrl == null) &&
+                 (!('thumbnailUrl' in data) || data.thumbnailUrl == null)
                ) ||
                (
                  data.mediaType in ['image', 'video'] &&
                  (!('mediaBase64' in data) || data.mediaBase64 == null || (data.mediaBase64 is string && data.mediaBase64.size() <= 750000)) &&
-                 (!('thumbnailBase64' in data) || data.thumbnailBase64 == null || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 200000))
+                 (!('thumbnailBase64' in data) || data.thumbnailBase64 == null || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 200000)) &&
+                 (!('mediaUrl' in data) || data.mediaUrl == null || isValidPhotoUrl(data.mediaUrl)) &&
+                 (!('thumbnailUrl' in data) || data.thumbnailUrl == null || isValidPhotoUrl(data.thumbnailUrl))
                )
              ) &&
+             (!('storageProvider' in data) || data.storageProvider == null || data.storageProvider in ['firestore', 'r2']) &&
+             (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp) &&
+             (!('mediaPurgedAt' in data) || data.mediaPurgedAt == null || data.mediaPurgedAt is timestamp) &&
+             (!('extensionCount' in data) || data.extensionCount == null || (data.extensionCount is int && data.extensionCount >= 0)) &&
              data.commentCount is int && data.commentCount >= 0 &&
              data.reportCount is int && data.reportCount >= 0;
     }
@@ -144,7 +152,17 @@ service cloud.firestore {
              data.locationLabel is string && data.locationLabel.size() <= 180 &&
              data.manualLocation is bool &&
              data.photoBase64 is string &&
-             data.photoBase64.size() >= 1 && data.photoBase64.size() <= 750000 &&
+             data.photoBase64.size() <= 750000 &&
+             (
+               data.photoBase64.size() >= 1 ||
+               data.status == 'adopted' ||
+               ('photoUrl' in data && data.photoUrl != null && isValidPhotoUrl(data.photoUrl))
+             ) &&
+             (!('photoUrl' in data) || data.photoUrl == null || isValidPhotoUrl(data.photoUrl)) &&
+             (!('storageProvider' in data) || data.storageProvider == null || data.storageProvider in ['firestore', 'r2']) &&
+             (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp) &&
+             (!('mediaPurgedAt' in data) || data.mediaPurgedAt == null || data.mediaPurgedAt is timestamp) &&
+             (!('extensionCount' in data) || data.extensionCount == null || (data.extensionCount is int && data.extensionCount >= 0)) &&
              data.commentCount is int && data.commentCount >= 0 &&
              data.reportCount is int && data.reportCount >= 0;
     }
@@ -367,7 +385,8 @@ service cloud.firestore {
                          'authorId', 'authorName', 'category', 'animalType',
                          'title', 'description', 'status', 'latitude', 'longitude',
                          'locationLabel', 'manualLocation', 'mediaType',
-                         'mediaBase64', 'thumbnailBase64',
+                         'mediaBase64', 'thumbnailBase64', 'mediaUrl', 'thumbnailUrl',
+                         'storageProvider', 'expiresAt', 'mediaPurgedAt', 'extensionCount',
                          'commentCount', 'reportCount', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidTimestamp(incoming().createdAt) &&
@@ -390,7 +409,9 @@ service cloud.firestore {
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'category', 'animalType', 'title', 'description', 'status',
                              'latitude', 'longitude', 'locationLabel', 'manualLocation',
-                             'mediaType', 'mediaBase64', 'thumbnailBase64', 'updatedAt'
+                             'mediaType', 'mediaBase64', 'thumbnailBase64',
+                             'mediaUrl', 'thumbnailUrl', 'storageProvider',
+                             'expiresAt', 'mediaPurgedAt', 'extensionCount', 'updatedAt'
                            ])
                          ) ||
                          (
@@ -505,7 +526,9 @@ service cloud.firestore {
                          'authorId', 'authorName', 'petName', 'animalType', 'sex',
                          'ageGroup', 'size', 'breed', 'description', 'vaccinated', 'sterilized',
                          'status', 'latitude', 'longitude', 'locationLabel', 'manualLocation',
-                         'photoBase64', 'commentCount', 'reportCount', 'createdAt', 'updatedAt'
+                         'photoBase64', 'photoUrl', 'storageProvider',
+                         'expiresAt', 'mediaPurgedAt', 'extensionCount',
+                         'commentCount', 'reportCount', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidTimestamp(incoming().createdAt) &&
                        isValidTimestamp(incoming().updatedAt) &&
@@ -528,7 +551,8 @@ service cloud.firestore {
                              'petName', 'animalType', 'sex', 'ageGroup', 'size', 'breed',
                              'description', 'vaccinated', 'sterilized', 'status',
                              'latitude', 'longitude', 'locationLabel', 'manualLocation',
-                             'photoBase64', 'updatedAt'
+                             'photoBase64', 'photoUrl', 'storageProvider',
+                             'expiresAt', 'mediaPurgedAt', 'extensionCount', 'updatedAt'
                            ])
                          ) ||
                          (

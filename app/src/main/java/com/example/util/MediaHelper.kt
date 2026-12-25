@@ -3,14 +3,20 @@ package com.example.util
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.util.Base64
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 sealed interface PreparedMedia {
   data class Image(val base64: String, val previewBitmap: Bitmap) : PreparedMedia
@@ -19,13 +25,19 @@ sealed interface PreparedMedia {
     val thumbnailBase64: String,
     val previewBitmap: Bitmap,
     val clipWasTooLargeForCloud: Boolean,
+    val wasOptimized: Boolean = false,
+    val durationSec: Int? = null,
   ) : PreparedMedia
 }
 
 object MediaHelper {
 
-  private const val MAX_IMAGE_BYTES = 140_000
-  private const val MAX_VIDEO_BYTES = 480_000
+  const val MAX_IMAGE_DIMENSION = 720
+  const val MAX_IMAGE_BYTES = 95_000
+  const val MAX_THUMBNAIL_DIMENSION = 480
+  const val MAX_THUMBNAIL_BYTES = 45_000
+  const val MAX_VIDEO_BYTES = 460_000
+  const val MAX_VIDEO_DURATION_MS = 6_000L
 
   suspend fun processPickedMedia(context: Context, uri: Uri): PreparedMedia? =
     withContext(Dispatchers.IO) {
@@ -38,82 +50,281 @@ object MediaHelper {
     }
 
   private fun processImage(context: Context, uri: Uri): PreparedMedia.Image? {
-    val original =
-      context.contentResolver.openInputStream(uri)?.use { stream ->
-        BitmapFactory.decodeStream(stream)
-      } ?: return null
+    val sampled = decodeSampledBitmap(context, uri, MAX_IMAGE_DIMENSION) ?: return null
+    val orientation = readExifOrientation(context, uri)
+    val oriented = applyExifOrientation(sampled, orientation)
+    if (oriented !== sampled) sampled.recycle()
 
-    val scaled = scaleDownBitmap(original, maxDimension = 840)
-    if (scaled !== original) original.recycle()
+    val scaled = scaleDownBitmap(oriented, maxDimension = MAX_IMAGE_DIMENSION)
+    if (scaled !== oriented) oriented.recycle()
 
-    val compressed = compressBitmapToLimit(scaled, MAX_IMAGE_BYTES)
+    val compressed = compressBitmapToWebpLimit(scaled, MAX_IMAGE_BYTES)
     val base64 = Base64.encodeToString(compressed, Base64.NO_WRAP)
     return PreparedMedia.Image(base64 = base64, previewBitmap = scaled)
   }
 
-  private fun processVideo(context: Context, uri: Uri): PreparedMedia.Video? {
-    val retriever = MediaMetadataRetriever()
-    val frame: Bitmap =
-      try {
-        retriever.setDataSource(context, uri)
-        retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-          ?: retriever.frameAtTime
-      } catch (_: Exception) {
-        null
-      } finally {
-        runCatching { retriever.release() }
-      } ?: return null
+  suspend fun decodeOrientedBitmap(
+    context: Context,
+    uri: Uri,
+    maxDimension: Int = 1600,
+  ): Bitmap? = withContext(Dispatchers.IO) {
+    val sampled = decodeSampledBitmap(context, uri, maxDimension) ?: return@withContext null
+    val orientation = readExifOrientation(context, uri)
+    val oriented = applyExifOrientation(sampled, orientation)
+    if (oriented !== sampled) sampled.recycle()
+    val scaled = scaleDownBitmap(oriented, maxDimension = maxDimension)
+    if (scaled !== oriented) oriented.recycle()
+    scaled
+  }
 
-    val scaledThumb = scaleDownBitmap(frame, maxDimension = 640)
+  suspend fun prepareImageFromBitmap(source: Bitmap): PreparedMedia.Image =
+    withContext(Dispatchers.Default) {
+      val scaled = scaleDownBitmap(source, maxDimension = MAX_IMAGE_DIMENSION)
+      val safeCopy = if (scaled === source) {
+        source.copy(Bitmap.Config.ARGB_8888, false) ?: source
+      } else {
+        scaled
+      }
+      val compressed = compressBitmapToWebpLimit(safeCopy, MAX_IMAGE_BYTES)
+      val base64 = Base64.encodeToString(compressed, Base64.NO_WRAP)
+      PreparedMedia.Image(base64 = base64, previewBitmap = safeCopy)
+    }
+
+  suspend fun rotateImageBitmap(
+    source: Bitmap,
+    degrees: Float = 90f,
+  ): PreparedMedia.Image = withContext(Dispatchers.Default) {
+    val matrix = Matrix().apply { postRotate(degrees) }
+    val rotated = runCatching {
+      Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+    }.getOrDefault(source)
+    prepareImageFromBitmap(rotated)
+  }
+
+  fun createPosterScanTempFile(context: Context): File {
+    val dir = File(context.cacheDir, "poster_scans").apply { mkdirs() }
+    return File(dir, "scan_${java.util.UUID.randomUUID()}.jpg")
+  }
+
+  @OptIn(UnstableApi::class)
+  private suspend fun processVideo(context: Context, uri: Uri): PreparedMedia.Video? {
+    val retriever = MediaMetadataRetriever()
+    val frame: Bitmap?
+    val durationMs: Long
+    try {
+      retriever.setDataSource(context, uri)
+      durationMs = retriever
+        .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+        ?.toLongOrNull() ?: 0L
+      frame = retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        ?: retriever.frameAtTime
+    } catch (_: Exception) {
+      return null
+    } finally {
+      runCatching { retriever.release() }
+    }
+    if (frame == null) return null
+
+    val scaledThumb = scaleDownBitmap(frame, maxDimension = MAX_THUMBNAIL_DIMENSION)
     if (scaledThumb !== frame) frame.recycle()
-    val thumbBytes = compressBitmapToLimit(scaledThumb, 75_000)
+    val thumbBytes = compressBitmapToWebpLimit(scaledThumb, MAX_THUMBNAIL_BYTES)
     val thumbBase64 = Base64.encodeToString(thumbBytes, Base64.NO_WRAP)
 
-    val videoBytes =
+    val directBytes = if (durationMs in 1L..MAX_VIDEO_DURATION_MS) {
+      readBytesWithinLimit(context, uri, MAX_VIDEO_BYTES)
+    } else {
+      null
+    }
+
+    if (directBytes != null) {
+      val durationSec = ((durationMs + 500L) / 1000L).toInt().coerceAtLeast(1)
+      return PreparedMedia.Video(
+        videoBase64 = Base64.encodeToString(directBytes, Base64.NO_WRAP),
+        thumbnailBase64 = thumbBase64,
+        previewBitmap = scaledThumb,
+        clipWasTooLargeForCloud = false,
+        wasOptimized = false,
+        durationSec = durationSec,
+      )
+    }
+
+    val optimized = VideoOptimizer.optimizeForUpload(
+      context = context,
+      sourceUri = uri,
+      sourceDurationMs = durationMs,
+    )
+
+    if (optimized != null) {
+      return PreparedMedia.Video(
+        videoBase64 = Base64.encodeToString(optimized.bytes, Base64.NO_WRAP),
+        thumbnailBase64 = thumbBase64,
+        previewBitmap = scaledThumb,
+        clipWasTooLargeForCloud = false,
+        wasOptimized = true,
+        durationSec = optimized.durationSec,
+      )
+    }
+
+    return PreparedMedia.Video(
+      videoBase64 = null,
+      thumbnailBase64 = thumbBase64,
+      previewBitmap = scaledThumb,
+      clipWasTooLargeForCloud = true,
+      wasOptimized = false,
+      durationSec = null,
+    )
+  }
+
+  private fun readBytesWithinLimit(context: Context, uri: Uri, maxBytes: Int): ByteArray? {
+    return runCatching {
       context.contentResolver.openInputStream(uri)?.use { input ->
         val buffer = ByteArrayOutputStream()
         val chunk = ByteArray(8192)
         var total = 0
-        var exceeded = false
         while (true) {
           val read = input.read(chunk)
           if (read <= 0) break
           total += read
-          if (total > MAX_VIDEO_BYTES) {
-            exceeded = true
-            break
-          }
+          if (total > maxBytes) return@use null
           buffer.write(chunk, 0, read)
         }
-        if (exceeded) null else buffer.toByteArray()
+        if (total == 0) null else buffer.toByteArray()
       }
-
-    val videoBase64 = videoBytes?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
-    return PreparedMedia.Video(
-      videoBase64 = videoBase64,
-      thumbnailBase64 = thumbBase64,
-      previewBitmap = scaledThumb,
-      clipWasTooLargeForCloud = videoBase64 == null,
-    )
+    }.getOrNull()
   }
 
-  private fun scaleDownBitmap(bitmap: Bitmap, maxDimension: Int): Bitmap {
-    val maxSide = max(bitmap.width, bitmap.height)
-    if (maxSide <= maxDimension) return bitmap
+  internal fun calculateInSampleSize(
+    srcWidth: Int,
+    srcHeight: Int,
+    targetMaxDimension: Int,
+  ): Int {
+    val maxSide = max(srcWidth, srcHeight)
+    if (maxSide <= 0 || targetMaxDimension <= 0) return 1
+    var sampleSize = 1
+    while (maxSide / (sampleSize * 2) >= targetMaxDimension) {
+      sampleSize *= 2
+    }
+    return sampleSize
+  }
+
+  internal fun computeTargetDimensions(
+    srcWidth: Int,
+    srcHeight: Int,
+    maxDimension: Int,
+  ): Pair<Int, Int> {
+    val w = srcWidth.coerceAtLeast(1)
+    val h = srcHeight.coerceAtLeast(1)
+    val maxSide = max(w, h)
+    if (maxSide <= maxDimension) return w to h
     val ratio = maxDimension.toFloat() / maxSide.toFloat()
-    val newWidth = (bitmap.width * ratio).toInt().coerceAtLeast(1)
-    val newHeight = (bitmap.height * ratio).toInt().coerceAtLeast(1)
+    val newWidth = (w * ratio).roundToInt().coerceAtLeast(1)
+    val newHeight = (h * ratio).roundToInt().coerceAtLeast(1)
+    return newWidth to newHeight
+  }
+
+  private fun decodeSampledBitmap(
+    context: Context,
+    uri: Uri,
+    targetMaxDimension: Int,
+  ): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    val boundsOk = context.contentResolver.openInputStream(uri)?.use { stream ->
+      BitmapFactory.decodeStream(stream, null, bounds)
+      true
+    } ?: false
+    if (!boundsOk || bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+      return context.contentResolver.openInputStream(uri)?.use { stream ->
+        BitmapFactory.decodeStream(stream)
+      }
+    }
+
+    val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, targetMaxDimension)
+    val decodeOpts = BitmapFactory.Options().apply {
+      inSampleSize = sampleSize
+      inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+    return context.contentResolver.openInputStream(uri)?.use { stream ->
+      BitmapFactory.decodeStream(stream, null, decodeOpts)
+    }
+  }
+
+  private fun readExifOrientation(context: Context, uri: Uri): Int {
+    return runCatching {
+      context.contentResolver.openInputStream(uri)?.use { stream ->
+        ExifInterface(stream).getAttributeInt(
+          ExifInterface.TAG_ORIENTATION,
+          ExifInterface.ORIENTATION_NORMAL,
+        )
+      } ?: ExifInterface.ORIENTATION_NORMAL
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+  }
+
+  internal fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+    val matrix = Matrix()
+    when (orientation) {
+      ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+      ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+      ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+        matrix.setRotate(180f)
+        matrix.postScale(-1f, 1f)
+      }
+      ExifInterface.ORIENTATION_TRANSPOSE -> {
+        matrix.setRotate(90f)
+        matrix.postScale(-1f, 1f)
+      }
+      ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+      ExifInterface.ORIENTATION_TRANSVERSE -> {
+        matrix.setRotate(-90f)
+        matrix.postScale(-1f, 1f)
+      }
+      ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+      else -> return bitmap
+    }
+    return runCatching {
+      Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    }.getOrDefault(bitmap)
+  }
+
+  internal fun scaleDownBitmap(bitmap: Bitmap, maxDimension: Int): Bitmap {
+    val (newWidth, newHeight) = computeTargetDimensions(bitmap.width, bitmap.height, maxDimension)
+    if (newWidth == bitmap.width && newHeight == bitmap.height) return bitmap
     return Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
   }
 
-  private fun compressBitmapToLimit(bitmap: Bitmap, maxBytes: Int): ByteArray {
-    var quality = 82
+  internal fun webpCompressFormat(): Bitmap.CompressFormat {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      Bitmap.CompressFormat.WEBP_LOSSY
+    } else {
+      @Suppress("DEPRECATION")
+      Bitmap.CompressFormat.WEBP
+    }
+  }
+
+  internal fun compressBitmapToWebpLimit(bitmap: Bitmap, maxBytes: Int): ByteArray {
+    val format = webpCompressFormat()
+    var working = bitmap
     val out = ByteArrayOutputStream()
-    do {
-      out.reset()
-      bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
-      quality -= 10
-    } while (out.size() > maxBytes && quality >= 30)
+
+    for (attempt in 0 until 2) {
+      var quality = 80
+      do {
+        out.reset()
+        working.compress(format, quality, out)
+        quality -= 8
+      } while (out.size() > maxBytes && quality >= 26)
+
+      if (out.size() <= maxBytes || attempt == 1) {
+        break
+      }
+
+      val nextMax = (max(working.width, working.height) * 0.85f).roundToInt().coerceAtLeast(240)
+      val smaller = scaleDownBitmap(working, nextMax)
+      if (smaller === working) break
+      if (working !== bitmap) working.recycle()
+      working = smaller
+    }
+
+    if (working !== bitmap) working.recycle()
     return out.toByteArray()
   }
 
@@ -174,11 +385,7 @@ object MediaHelper {
     runCatching {
       val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
       BitmapFactory.decodeResource(context.resources, drawableResId, options)
-      var sampleSize = 1
-      val rawMax = max(options.outWidth, options.outHeight)
-      while (rawMax / (sampleSize * 2) >= maxDimension) {
-        sampleSize *= 2
-      }
+      val sampleSize = calculateInSampleSize(options.outWidth, options.outHeight, maxDimension)
       val decodeOpts = BitmapFactory.Options().apply {
         inSampleSize = sampleSize
         inPreferredConfig = Bitmap.Config.ARGB_8888

@@ -440,6 +440,31 @@ class AdoptionViewModel(
     }
   }
 
+  fun extendAdoptionExpiry(adoption: AdoptionPost) {
+    viewModelScope.launch {
+      repository.extendAdoptionExpiry(adoption).fold(
+        onSuccess = {
+          _bannerMessage.value = "Plazo de adopción extendido +7 días."
+        },
+        onFailure = { err ->
+          _bannerMessage.value = err.localizedMessage ?: "No se pudo extender la adopción."
+        },
+      )
+    }
+  }
+
+  fun checkAdoptionLifecycle(context: android.content.Context, adoptions: List<AdoptionPost>) {
+    viewModelScope.launch {
+      repository.closeAndPurgeExpiredAdoptions(currentUserId, adoptions)
+      com.example.util.NearbyNotificationManager.notifyIfExpiringPosts(
+        context = context.applicationContext,
+        currentUserId = currentUserId,
+        posts = emptyList(),
+        adoptions = adoptions,
+      )
+    }
+  }
+
   fun deleteAdoption(adoptionId: String, onDeleted: () -> Unit) {
     viewModelScope.launch {
       repository.deleteAdoption(adoptionId).fold(

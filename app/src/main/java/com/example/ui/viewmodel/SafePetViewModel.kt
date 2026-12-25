@@ -1,8 +1,11 @@
 package com.example.ui.viewmodel
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ai.PetSimilarityService
+import com.example.ai.SimilarPetMatch
 import com.example.data.model.AnimalType
 import com.example.data.model.PetPost
 import com.example.data.model.PostCategory
@@ -21,12 +24,14 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -34,11 +39,22 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface UiState<out T> {
   data object Loading : UiState<Nothing>
   data class Success<T>(val data: T) : UiState<T>
   data class Error(val message: String) : UiState<Nothing>
+}
+
+sealed interface SimilarityUiState {
+  data object Idle : SimilarityUiState
+  data object Loading : SimilarityUiState
+  data class Success(
+    val matches: List<SimilarPetMatch>,
+    val evaluatedCandidateCount: Int,
+  ) : SimilarityUiState
+  data class Error(val message: String) : SimilarityUiState
 }
 
 data class MapScreenUiState(
@@ -105,6 +121,16 @@ class SafePetViewModel(
   private val _isLoadingVetClinics = MutableStateFlow(false)
   private val _selectedVetClinicId = MutableStateFlow<String?>(null)
   private val _vetClinicDetailState = MutableStateFlow<UiState<VetClinicDetails>?>(null)
+
+  private val _draftSimilarState = MutableStateFlow<SimilarityUiState>(SimilarityUiState.Idle)
+  val draftSimilarState: StateFlow<SimilarityUiState> = _draftSimilarState.asStateFlow()
+
+  private val _detailSimilarState = MutableStateFlow<SimilarityUiState>(SimilarityUiState.Idle)
+  val detailSimilarState: StateFlow<SimilarityUiState> = _detailSimilarState.asStateFlow()
+
+  private val detailSimilarityCache = LinkedHashMap<String, SimilarityUiState.Success>(24, 0.75f, true)
+  private var draftSimilarityJob: Job? = null
+  private var detailSimilarityJob: Job? = null
 
   private var initialSeedCompleted = false
   private var lastVetFetchCenter: Pair<Double, Double>? = null
@@ -286,6 +312,13 @@ class SafePetViewModel(
 
   private fun handleIncomingPostsForNearbyAlerts(posts: List<PetPost>) {
     viewModelScope.launch {
+      // Auto-resolve and purge expired posts belonging to the signed-in author
+      repository.resolveAndPurgeExpiredPosts(currentUserId, posts)
+      NearbyNotificationManager.notifyIfExpiringPosts(
+        context = appContext,
+        currentUserId = currentUserId,
+        posts = posts,
+      )
       if (!initialSeedCompleted) {
         NearbyNotificationManager.seedInitialSeenPosts(appContext, posts)
         initialSeedCompleted = true
@@ -532,6 +565,19 @@ class SafePetViewModel(
     }
   }
 
+  fun extendPostExpiry(post: PetPost) {
+    viewModelScope.launch {
+      repository.extendPostExpiry(post).fold(
+        onSuccess = {
+          _bannerMessage.value = "Plazo extendido +7 días correctamente."
+        },
+        onFailure = { err ->
+          _bannerMessage.value = err.localizedMessage ?: "No se pudo extender la publicación."
+        },
+      )
+    }
+  }
+
   fun deletePost(postId: String, onDeleted: () -> Unit) {
     viewModelScope.launch {
       repository.deletePost(postId).fold(
@@ -594,6 +640,165 @@ class SafePetViewModel(
         onSuccess = { _bannerMessage.value = "Perfil actualizado." },
         onFailure = { err -> _bannerMessage.value = err.localizedMessage ?: "Error al guardar." },
       )
+    }
+  }
+
+  fun searchSimilarForDraft(
+    bitmap: Bitmap?,
+    category: PostCategory,
+    animalType: AnimalType,
+    latitude: Double,
+    longitude: Double,
+    titleHint: String = "",
+    descriptionHint: String = "",
+    excludePostId: String? = null,
+  ) {
+    draftSimilarityJob?.cancel()
+    if (bitmap == null || PetSimilarityService.oppositeSearchCategory(category) == null) {
+      _draftSimilarState.value = SimilarityUiState.Idle
+      return
+    }
+
+    val currentPosts = (postsStateFlow.value as? UiState.Success)?.data.orEmpty()
+    val candidates = PetSimilarityService.selectCandidatePosts(
+      sourceCategory = category,
+      sourceAnimalType = animalType,
+      sourceLat = latitude,
+      sourceLng = longitude,
+      allPosts = currentPosts,
+      excludePostId = excludePostId,
+    )
+
+    if (candidates.isEmpty()) {
+      _draftSimilarState.value = SimilarityUiState.Success(
+        matches = emptyList(),
+        evaluatedCandidateCount = 0,
+      )
+      return
+    }
+
+    draftSimilarityJob = viewModelScope.launch {
+      _draftSimilarState.value = SimilarityUiState.Loading
+      val result = PetSimilarityService.findSimilarPosts(
+        queryBitmap = bitmap,
+        queryCategory = category,
+        queryAnimalType = animalType,
+        queryTitle = titleHint,
+        queryDescription = descriptionHint,
+        candidates = candidates,
+      )
+      result.fold(
+        onSuccess = { outcome ->
+          _draftSimilarState.value = SimilarityUiState.Success(
+            matches = outcome.matches,
+            evaluatedCandidateCount = outcome.evaluatedCandidateCount,
+          )
+        },
+        onFailure = { err ->
+          _draftSimilarState.value = SimilarityUiState.Error(
+            err.localizedMessage ?: "No se pudieron buscar coincidencias con IA."
+          )
+        },
+      )
+    }
+  }
+
+  fun clearDraftSimilarity() {
+    draftSimilarityJob?.cancel()
+    _draftSimilarState.value = SimilarityUiState.Idle
+  }
+
+  fun loadSimilarPostsForDetail(post: PetPost, forceRefresh: Boolean = false) {
+    detailSimilarityJob?.cancel()
+    val opposite = PetSimilarityService.oppositeSearchCategory(post.postCategory)
+    if (opposite == null ||
+      post.status != "active" ||
+      post.isUnderReview ||
+      post.isMediaPurged ||
+      post.mediaType == "none"
+    ) {
+      _detailSimilarState.value = SimilarityUiState.Idle
+      return
+    }
+
+    val currentPosts = (postsStateFlow.value as? UiState.Success)?.data.orEmpty()
+    val candidates = PetSimilarityService.selectCandidatePosts(
+      sourceCategory = post.postCategory,
+      sourceAnimalType = post.animalKind,
+      sourceLat = post.latitude,
+      sourceLng = post.longitude,
+      allPosts = currentPosts,
+      excludePostId = post.id,
+    )
+
+    if (candidates.isEmpty()) {
+      _detailSimilarState.value = SimilarityUiState.Success(
+        matches = emptyList(),
+        evaluatedCandidateCount = 0,
+      )
+      return
+    }
+
+    val cacheKey = buildString {
+      append(post.id)
+      append('|')
+      append(post.postCategory.key)
+      append('|')
+      append(post.animalKind.key)
+      append('|')
+      append(candidates.joinToString(",") { it.post.id })
+    }
+
+    if (!forceRefresh) {
+      detailSimilarityCache[cacheKey]?.let { cached ->
+        _detailSimilarState.value = cached
+        return
+      }
+    }
+
+    detailSimilarityJob = viewModelScope.launch {
+      _detailSimilarState.value = SimilarityUiState.Loading
+      val queryBitmap = withContext(Dispatchers.IO) {
+        PetSimilarityService.decodePostBitmap(post)
+      }
+      if (queryBitmap == null) {
+        _detailSimilarState.value = SimilarityUiState.Idle
+        return@launch
+      }
+
+      try {
+        val result = PetSimilarityService.findSimilarPosts(
+          queryBitmap = queryBitmap,
+          queryCategory = post.postCategory,
+          queryAnimalType = post.animalKind,
+          queryTitle = post.title,
+          queryDescription = post.description,
+          candidates = candidates,
+        )
+        result.fold(
+          onSuccess = { outcome ->
+            val success = SimilarityUiState.Success(
+              matches = outcome.matches,
+              evaluatedCandidateCount = outcome.evaluatedCandidateCount,
+            )
+            if (detailSimilarityCache.size >= 24) {
+              val oldestKey = detailSimilarityCache.keys.firstOrNull()
+              if (oldestKey != null) detailSimilarityCache.remove(oldestKey)
+            }
+            detailSimilarityCache[cacheKey] = success
+            _detailSimilarState.value = success
+          },
+          onFailure = { err ->
+            _detailSimilarState.value = SimilarityUiState.Error(
+              err.localizedMessage ?: "No se pudieron comparar las fotos con IA."
+            )
+          },
+        )
+      } finally {
+        runCatching {
+          if (!queryBitmap.isRecycled) queryBitmap.recycle()
+        }
+      }
     }
   }
 }

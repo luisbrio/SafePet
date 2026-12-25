@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,8 +57,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,8 +78,10 @@ import com.example.ui.theme.EspressoInk
 import com.example.ui.theme.SoftClayOutline
 import com.example.ui.theme.WarmBlushSurface
 import com.example.ui.theme.WarmTaupe
+import com.example.ui.components.ExpirationCountdownBadge
 import com.example.util.CompanionPet
-import com.example.util.MapLogoVariant
+import com.example.util.ExpirationState
+import com.example.util.PostExpirationPolicy
 import kotlin.math.roundToInt
 
 @Composable
@@ -102,8 +101,6 @@ fun ProfileSheet(
   onOpenTerms: (() -> Unit)? = null,
   selectedCompanion: CompanionPet = CompanionPet.CAT,
   onSelectCompanion: (CompanionPet) -> Unit = {},
-  selectedMapLogo: MapLogoVariant = MapLogoVariant.STICKER_R,
-  onSelectMapLogo: ((MapLogoVariant) -> Unit)? = null,
 ) {
   BackHandler { onDismiss() }
 
@@ -255,14 +252,6 @@ fun ProfileSheet(
           )
         }
 
-        if (onSelectMapLogo != null) {
-          item {
-            MapLogoSelectorCard(
-              selectedLogo = selectedMapLogo,
-              onSelectLogo = onSelectMapLogo,
-            )
-          }
-        }
 
         if (onOpenMessages != null) {
           item {
@@ -447,7 +436,18 @@ fun ProfileSheet(
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                  CategoryPill(category = post.postCategory, isResolved = post.isResolved)
+                  val expirationState = remember(post.status, post.expiresAt, post.updatedAt, post.createdAt) {
+                    PostExpirationPolicy.evaluatePost(post)
+                  }
+                  Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                  ) {
+                    CategoryPill(category = post.postCategory, isResolved = post.isResolved)
+                    if (expirationState is ExpirationState.ExpiringSoon) {
+                      ExpirationCountdownBadge(daysRemaining = expirationState.daysRemaining)
+                    }
+                  }
                   Spacer(modifier = Modifier.height(4.dp))
                   Text(
                     text = post.title,
@@ -619,106 +619,6 @@ private fun CompanionPetSelectorCard(
                 ),
                 color = if (selected) CoralDeepInk else EspressoInk,
                 maxLines = 1,
-              )
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun MapLogoSelectorCard(
-  selectedLogo: MapLogoVariant,
-  onSelectLogo: (MapLogoVariant) -> Unit,
-) {
-  Surface(
-    color = Color.White,
-    shape = RoundedCornerShape(20.dp),
-    border = BorderStroke(1.dp, SoftClayOutline),
-    modifier = Modifier
-      .fillMaxWidth()
-      .testTag("logo_selector_card"),
-  ) {
-    Column(
-      modifier = Modifier.padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-          text = "Logo del mapa (prueba)",
-          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-          color = EspressoInk,
-        )
-        Text(
-          text = "Alterna para comparar su visibilidad en la barra superior del mapa",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        MapLogoVariant.entries.forEach { variant ->
-          val selected = variant == selectedLogo
-          Surface(
-            color = if (selected) CoralPastelContainer else WarmBlushSurface.copy(alpha = 0.55f),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(
-              width = if (selected) 1.5.dp else 1.dp,
-              color = if (selected) CoralPrimary else SoftClayOutline,
-            ),
-            modifier = Modifier
-              .weight(1f)
-              .minimumInteractiveComponentSize()
-              .clip(RoundedCornerShape(16.dp))
-              .selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                onClick = { onSelectLogo(variant) },
-              )
-              .testTag("logo_option_${variant.key}"),
-          ) {
-            Column(
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(6.dp),
-              modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-            ) {
-              // Subtle contrasted surface so the white sticker outline stays clearly visible inside Profile
-              Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .height(40.dp)
-                  .clip(RoundedCornerShape(10.dp))
-                  .background(SoftClayOutline.copy(alpha = 0.65f))
-                  .padding(horizontal = 8.dp, vertical = 4.dp),
-              ) {
-                val resId = when (variant) {
-                  MapLogoVariant.CLASSIC -> R.drawable.img_safepet_wordmark
-                  MapLogoVariant.STICKER_R -> R.drawable.img_safepet_wordmark_sticker
-                }
-                Image(
-                  painter = painterResource(id = resId),
-                  contentDescription = "Vista previa de logo ${variant.label}",
-                  contentScale = ContentScale.Fit,
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(variant.aspectRatio),
-                )
-              }
-
-              Text(
-                text = variant.label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                  fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                ),
-                color = if (selected) CoralDeepInk else EspressoInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
               )
             }
           }

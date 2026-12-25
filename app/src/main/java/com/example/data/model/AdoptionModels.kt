@@ -94,6 +94,11 @@ data class AdoptionPost(
   val locationLabel: String = "",
   val manualLocation: Boolean = false,
   val photoBase64: String = "",
+  val photoUrl: String? = null,
+  val storageProvider: String = "firestore",
+  val expiresAt: Timestamp? = null,
+  val mediaPurgedAt: Timestamp? = null,
+  val extensionCount: Long = 0L,
   val commentCount: Long = 0L,
   val reportCount: Long = 0L,
   @ServerTimestamp val createdAt: Timestamp? = null,
@@ -126,6 +131,10 @@ data class AdoptionPost(
   @get:Exclude
   val isUnderReview: Boolean
     get() = status == "under_review"
+
+  @get:Exclude
+  val isMediaPurged: Boolean
+    get() = mediaPurgedAt != null
 }
 
 @IgnoreExtraProperties

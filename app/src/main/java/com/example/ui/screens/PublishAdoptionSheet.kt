@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -210,6 +213,7 @@ fun PublishAdoptionSheet(
   }
   var isProcessingPhoto by remember { mutableStateOf(false) }
   var isModeratingPhoto by remember { mutableStateOf(false) }
+  var isRotatingPhoto by remember(editingAdoption?.id) { mutableStateOf(false) }
   var photoModerationError by remember(editingAdoption?.id) { mutableStateOf<String?>(null) }
   var photoVerifiedNotice by remember(editingAdoption?.id) { mutableStateOf(false) }
   var formError by remember(editingAdoption?.id) { mutableStateOf<String?>(null) }
@@ -395,7 +399,7 @@ fun PublishAdoptionSheet(
               modifier = Modifier
                 .fillMaxWidth()
                 .height(176.dp)
-                .clickable(enabled = !isProcessingPhoto && !isModeratingPhoto) {
+                .clickable(enabled = !isProcessingPhoto && !isModeratingPhoto && !isRotatingPhoto) {
                   photoPicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                   )
@@ -472,12 +476,14 @@ fun PublishAdoptionSheet(
                   Image(
                     bitmap = activePreviewBmp.asImageBitmap(),
                     contentDescription = "Foto seleccionada",
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                   )
                 }
                 IconButton(
                   onClick = {
+                    moderationJob?.cancel()
+                    isRotatingPhoto = false
                     pickedImage = null
                     keepExistingPhoto = false
                     photoVerifiedNotice = false
@@ -504,26 +510,112 @@ fun PublishAdoptionSheet(
                 }
               }
 
-              OutlinedButton(
-                onClick = {
-                  photoPicker.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                  )
-                },
-                enabled = !isProcessingPhoto && !isModeratingPhoto,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .testTag("change_adoption_photo_button"),
-              ) {
-                if (isProcessingPhoto || isModeratingPhoto) {
-                  CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text(if (isModeratingPhoto) "Analizando fotografía con IA..." else "Optimizando fotografía...")
-                } else {
-                  Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                  Spacer(modifier = Modifier.width(6.dp))
-                  Text("Cambiar foto")
+              if (activePreviewBmp != null) {
+                Row(
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  modifier = Modifier.fillMaxWidth(),
+                ) {
+                  OutlinedButton(
+                    onClick = {
+                      moderationJob?.cancel()
+                      moderationJob = scope.launch {
+                        isRotatingPhoto = true
+                        photoModerationError = null
+                        formError = null
+                        try {
+                          val rotated = MediaHelper.rotateImageBitmap(activePreviewBmp, degrees = 90f)
+                          pickedImage = rotated
+                          keepExistingPhoto = false
+                          photoVerifiedNotice = true
+                        } catch (e: CancellationException) {
+                          throw e
+                        } catch (t: Throwable) {
+                          photoModerationError =
+                            t.localizedMessage ?: "No se pudo rotar la fotografía. Inténtalo de nuevo."
+                        } finally {
+                          isRotatingPhoto = false
+                        }
+                      }
+                    },
+                    enabled = !isProcessingPhoto && !isModeratingPhoto && !isRotatingPhoto,
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                      .weight(1f)
+                      .defaultMinSize(minHeight = 48.dp)
+                      .testTag("rotate_adoption_photo_button"),
+                  ) {
+                    if (isRotatingPhoto) {
+                      CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                      Spacer(modifier = Modifier.width(6.dp))
+                      Text("Rotando...", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    } else {
+                      Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.RotateRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                      )
+                      Spacer(modifier = Modifier.width(6.dp))
+                      Text("Rotar 90°", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                  }
+
+                  OutlinedButton(
+                    onClick = {
+                      photoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                      )
+                    },
+                    enabled = !isProcessingPhoto && !isModeratingPhoto && !isRotatingPhoto,
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                      .weight(1f)
+                      .defaultMinSize(minHeight = 48.dp)
+                      .testTag("change_adoption_photo_button"),
+                  ) {
+                    if (isProcessingPhoto || isModeratingPhoto) {
+                      CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                      Spacer(modifier = Modifier.width(6.dp))
+                      Text(
+                        text = if (isModeratingPhoto) "Analizando..." else "Optimizando...",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                    } else {
+                      Icon(
+                        imageVector = Icons.Rounded.AddPhotoAlternate,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                      )
+                      Spacer(modifier = Modifier.width(6.dp))
+                      Text("Cambiar foto", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                  }
+                }
+              } else {
+                OutlinedButton(
+                  onClick = {
+                    photoPicker.launch(
+                      PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                  },
+                  enabled = !isProcessingPhoto && !isModeratingPhoto,
+                  shape = RoundedCornerShape(50),
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("change_adoption_photo_button"),
+                ) {
+                  if (isProcessingPhoto || isModeratingPhoto) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (isModeratingPhoto) "Analizando fotografía con IA..." else "Optimizando fotografía...")
+                  } else {
+                    Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Cambiar foto")
+                  }
                 }
               }
             }
@@ -565,7 +657,7 @@ fun PublishAdoptionSheet(
               )
               Spacer(modifier = Modifier.width(5.dp))
               Text(
-                text = "Foto verificada por IA y apta para adopción.",
+                text = "Foto optimizada (WebP, máx. 720 px) y verificada por IA.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MintDeepInk,
               )
@@ -931,7 +1023,7 @@ fun PublishAdoptionSheet(
               }
             }
           },
-          enabled = !isPublishing && !isProcessingPhoto && !isModeratingPhoto,
+          enabled = !isPublishing && !isProcessingPhoto && !isModeratingPhoto && !isRotatingPhoto,
           shape = RoundedCornerShape(50),
           colors = ButtonDefaults.buttonColors(
             containerColor = MintSecondary,
@@ -958,7 +1050,7 @@ fun PublishAdoptionSheet(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
               text = when {
-                isProcessingPhoto || isModeratingPhoto -> "Validando fotografía..."
+                isProcessingPhoto || isModeratingPhoto || isRotatingPhoto -> "Validando fotografía..."
                 isEditMode -> "Guardar cambios"
                 else -> "Publicar en galería de adopción"
               },

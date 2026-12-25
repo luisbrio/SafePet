@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 object LegalPreferences {
-  const val CURRENT_TERMS_VERSION = "1.0"
+  const val CURRENT_TERMS_VERSION = "1.1"
   const val LEY_21020_URL = "https://www.bcn.cl/leychile/navegar?idNorma=1106037"
 
   private val KEY_TERMS_ACCEPTED_VERSION = stringPreferencesKey("terms_accepted_version")

@@ -85,9 +85,15 @@ import com.example.ui.theme.MintPastelContainer
 import com.example.ui.theme.SoftClayOutline
 import com.example.ui.theme.WarmBlushSurface
 import com.example.ui.theme.WarmTaupe
+import com.example.ui.viewmodel.SimilarityUiState
 import com.example.ui.viewmodel.UiState
 import com.example.util.GeoPointData
+import com.example.ui.components.ExpirationWarningBanner
+import com.example.ui.components.PurgedMediaNotice
+import com.example.ui.components.SimilarPetsRecommendationSection
+import com.example.util.ExpirationState
 import com.example.util.LocationHelper
+import com.example.util.PostExpirationPolicy
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -100,11 +106,15 @@ fun PostDetailSheet(
   alreadyReported: Boolean = false,
   onSendComment: (String, onSuccess: () -> Unit) -> Unit,
   onMarkResolved: (String) -> Unit,
+  onExtendExpiry: (PetPost) -> Unit = {},
   onEditPost: (PetPost) -> Unit = {},
   onDeletePost: (String) -> Unit,
   onReportPost: (ReportReason, String?) -> Unit,
   onCenterOnMap: (PetPost) -> Unit,
   onUserClick: (userId: String, userName: String) -> Unit = { _, _ -> },
+  similarState: SimilarityUiState = SimilarityUiState.Idle,
+  onRefreshSimilar: (PetPost) -> Unit = {},
+  onOpenSimilarPost: (PetPost) -> Unit = {},
   onDismiss: () -> Unit,
 ) {
   BackHandler { onDismiss() }
@@ -308,7 +318,11 @@ fun PostDetailSheet(
               }
             }
 
-            PostMediaViewer(post = post)
+            if (post.isMediaPurged) {
+              PurgedMediaNotice()
+            } else {
+              PostMediaViewer(post = post)
+            }
 
             Text(
               text = post.description,
@@ -318,10 +332,20 @@ fun PostDetailSheet(
 
             // Author controls or Report CTA
             if (isAuthor) {
+              val expirationState = remember(post.status, post.expiresAt, post.updatedAt, post.createdAt) {
+                PostExpirationPolicy.evaluatePost(post)
+              }
               Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth(),
               ) {
+                if (expirationState is ExpirationState.ExpiringSoon) {
+                  ExpirationWarningBanner(
+                    daysRemaining = expirationState.daysRemaining,
+                    isAdoption = false,
+                    onExtend = { onExtendExpiry(post) },
+                  )
+                }
                 if (!post.isUnderReview) {
                   OutlinedButton(
                     onClick = { onEditPost(post) },
@@ -405,6 +429,14 @@ fun PostDetailSheet(
                 )
               }
             }
+
+            SimilarPetsRecommendationSection(
+              state = similarState,
+              sourceCategory = post.postCategory,
+              isDraftMode = false,
+              onSelectMatch = onOpenSimilarPost,
+              onRetry = { onRefreshSimilar(post) },
+            )
 
             HorizontalDivider(color = SoftClayOutline)
 

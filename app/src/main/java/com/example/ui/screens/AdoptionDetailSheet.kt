@@ -99,9 +99,13 @@ import com.example.ui.theme.SoftClayOutline
 import com.example.ui.theme.WarmBlushSurface
 import com.example.ui.theme.WarmTaupe
 import com.example.ui.viewmodel.UiState
+import com.example.ui.components.ExpirationWarningBanner
+import com.example.ui.components.PurgedMediaNotice
+import com.example.util.ExpirationState
 import com.example.util.GeoPointData
 import com.example.util.LocationHelper
 import com.example.util.MediaHelper
+import com.example.util.PostExpirationPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -118,6 +122,7 @@ fun AdoptionDetailSheet(
   onSendComment: (String, onSuccess: () -> Unit) -> Unit,
   onStartPrivateChat: (AdoptionPost) -> Unit,
   onMarkAsAdopted: (String) -> Unit,
+  onExtendExpiry: (AdoptionPost) -> Unit = {},
   onEditAdoption: (AdoptionPost) -> Unit = {},
   onDeleteAdoption: (String) -> Unit,
   onReportAdoption: (ReportReason, String?) -> Unit,
@@ -231,24 +236,27 @@ fun AdoptionDetailSheet(
             modifier = Modifier.padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            // Instagram-like photo hero
-            Box(
-              modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1.05f)
-                .clip(RoundedCornerShape(24.dp))
-                .clickable(enabled = heroBitmap != null && !adoption.shouldBlurMedia) {
-                  showZoomDialog = true
-                },
-            ) {
-              AdoptionPhotoImage(
-                photoBase64 = adoption.photoBase64,
-                contentDescription = "Foto de ${adoption.petName}",
-                blurred = adoption.shouldBlurMedia,
-                reportCount = adoption.reportCount,
-                compactBlurOverlay = false,
-                modifier = Modifier.fillMaxSize(),
-              )
+            if (adoption.isMediaPurged && adoption.photoBase64.isBlank()) {
+              PurgedMediaNotice()
+            } else {
+              // Instagram-like photo hero
+              Box(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .aspectRatio(1.05f)
+                  .clip(RoundedCornerShape(24.dp))
+                  .clickable(enabled = heroBitmap != null && !adoption.shouldBlurMedia) {
+                    showZoomDialog = true
+                  },
+              ) {
+                AdoptionPhotoImage(
+                  photoBase64 = adoption.photoBase64,
+                  contentDescription = "Foto de ${adoption.petName}",
+                  blurred = adoption.shouldBlurMedia,
+                  reportCount = adoption.reportCount,
+                  compactBlurOverlay = false,
+                  modifier = Modifier.fillMaxSize(),
+                )
 
               Surface(
                 color = if (adoption.adopted) LavenderPastel else MintPastelContainer,
@@ -293,6 +301,7 @@ fun AdoptionDetailSheet(
                 }
               }
             }
+          }
 
             // Traits badges
             FlowRow(
@@ -390,10 +399,20 @@ fun AdoptionDetailSheet(
 
             // Private DM CTA or Owner Management Controls
             if (isOwner) {
+              val expirationState = remember(adoption.status, adoption.expiresAt, adoption.updatedAt, adoption.createdAt) {
+                PostExpirationPolicy.evaluateAdoption(adoption)
+              }
               Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth(),
               ) {
+                if (expirationState is ExpirationState.ExpiringSoon) {
+                  ExpirationWarningBanner(
+                    daysRemaining = expirationState.daysRemaining,
+                    isAdoption = true,
+                    onExtend = { onExtendExpiry(adoption) },
+                  )
+                }
                 if (!adoption.isUnderReview) {
                   OutlinedButton(
                     onClick = { onEditAdoption(adoption) },

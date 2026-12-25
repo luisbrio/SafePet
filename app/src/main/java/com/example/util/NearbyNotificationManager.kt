@@ -38,6 +38,7 @@ object NearbyNotificationManager {
   private const val WORK_NAME = "safepet_nearby_poll"
 
   private val KEY_SEEN_POST_IDS = stringSetPreferencesKey("seen_post_ids")
+  private val KEY_NOTIFIED_EXPIRING_KEYS = stringSetPreferencesKey("notified_expiring_keys")
   private val KEY_NOTIF_ENABLED = booleanPreferencesKey("notif_enabled")
   private val KEY_RADIUS_KM = intPreferencesKey("alert_radius_km")
   private val KEY_LAST_LAT = doublePreferencesKey("last_lat")
@@ -138,6 +139,78 @@ object NearbyNotificationManager {
     return nearbyNew
   }
 
+  suspend fun notifyIfExpiringPosts(
+    context: Context,
+    currentUserId: String,
+    posts: List<PetPost>,
+    adoptions: List<com.example.data.model.AdoptionPost> = emptyList(),
+  ): Int {
+    ensureChannel(context)
+    val prefs = context.safepetPrefs.data.first()
+    val alreadyNotified = prefs[KEY_NOTIFIED_EXPIRING_KEYS].orEmpty()
+    val newKeys = mutableListOf<String>()
+    var sentCount = 0
+
+    val expiringPosts = posts.mapNotNull { post ->
+      if (post.authorId != currentUserId || post.id.isBlank()) return@mapNotNull null
+      val state = PostExpirationPolicy.evaluatePost(post)
+      if (state is ExpirationState.ExpiringSoon) {
+        val key = "post_${post.id}_${state.expiresAtMs}"
+        if (key !in alreadyNotified) Triple(post, state.daysRemaining, key) else null
+      } else {
+        null
+      }
+    }
+
+    val expiringAdoptions = adoptions.mapNotNull { adoption ->
+      if (adoption.authorId != currentUserId || adoption.id.isBlank()) return@mapNotNull null
+      val state = PostExpirationPolicy.evaluateAdoption(adoption)
+      if (state is ExpirationState.ExpiringSoon) {
+        val key = "adopt_${adoption.id}_${state.expiresAtMs}"
+        if (key !in alreadyNotified) Triple(adoption, state.daysRemaining, key) else null
+      } else {
+        null
+      }
+    }
+
+    if (expiringPosts.isEmpty() && expiringAdoptions.isEmpty()) return 0
+
+    expiringPosts.forEach { (post, days, key) ->
+      newKeys.add(key)
+      if (hasNotificationPermission(context)) {
+        showExpiringNotification(
+          context = context,
+          notificationId = key.hashCode(),
+          title = "Tu aviso está por cerrarse (${PostExpirationPolicy.formatCountdownLabel(days)})",
+          body = "«${post.title}». Ábrelo para extenderlo +7 días o marcarlo resuelto.",
+          openPostId = post.id,
+        )
+        sentCount++
+      }
+    }
+
+    expiringAdoptions.forEach { (adoption, days, key) ->
+      newKeys.add(key)
+      if (hasNotificationPermission(context)) {
+        showExpiringNotification(
+          context = context,
+          notificationId = key.hashCode(),
+          title = "Adopción por cerrarse (${PostExpirationPolicy.formatCountdownLabel(days)})",
+          body = "«${adoption.petName}». Ábrelo en Adopción para extenderlo +7 días o marcarlo adoptado.",
+          openPostId = null,
+        )
+        sentCount++
+      }
+    }
+
+    context.safepetPrefs.edit { editPrefs ->
+      val merged = editPrefs[KEY_NOTIFIED_EXPIRING_KEYS].orEmpty() + newKeys
+      editPrefs[KEY_NOTIFIED_EXPIRING_KEYS] = merged.toList().takeLast(200).toSet()
+    }
+
+    return sentCount
+  }
+
   fun hasNotificationPermission(context: Context): Boolean {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       ContextCompat.checkSelfPermission(
@@ -146,6 +219,41 @@ object NearbyNotificationManager {
       ) == PackageManager.PERMISSION_GRANTED
     } else {
       true
+    }
+  }
+
+  @Suppress("MissingPermission")
+  private fun showExpiringNotification(
+    context: Context,
+    notificationId: Int,
+    title: String,
+    body: String,
+    openPostId: String?,
+  ) {
+    if (!hasNotificationPermission(context)) return
+    val intent = Intent(context, MainActivity::class.java).apply {
+      flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+      if (!openPostId.isNullOrBlank()) {
+        putExtra(EXTRA_POST_ID, openPostId)
+      }
+    }
+    val pendingIntent = PendingIntent.getActivity(
+      context,
+      notificationId,
+      intent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+      .setSmallIcon(R.drawable.ic_notification_paw)
+      .setContentTitle(title)
+      .setContentText(body)
+      .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+      .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+      .setAutoCancel(true)
+      .setContentIntent(pendingIntent)
+      .build()
+    runCatching {
+      NotificationManagerCompat.from(context).notify(notificationId, notification)
     }
   }
 

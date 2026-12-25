@@ -970,3 +970,103 @@ test("Security hardening: report inflation, duplicate adoption chat IDs, mediaTy
   );
 });
 
+test("Lifecycle & R2 readiness: author can extend and purge expired media; non-author denied; active adoption requires photo; external URLs require https", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = validTimestamp();
+  const futureExp = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+  const extendedExp = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000);
+
+  // Create post with lifecycle + storageProvider fields
+  await assertSucceeds(
+    aliceDb.collection("pet_posts").doc("post_life_1").set({
+      ...validPetPostPayload(ALICE_UID),
+      storageProvider: "firestore",
+      expiresAt: futureExp,
+      extensionCount: 0,
+    })
+  );
+
+  // Non-author Bob cannot extend or purge Alice's post
+  await assertFails(
+    bobDb.collection("pet_posts").doc("post_life_1").update({
+      expiresAt: extendedExp,
+      extensionCount: 1,
+      updatedAt: validTimestamp(),
+    })
+  );
+
+  // Author Alice extends +7 days
+  await assertSucceeds(
+    aliceDb.collection("pet_posts").doc("post_life_1").update({
+      expiresAt: extendedExp,
+      extensionCount: 1,
+      updatedAt: validTimestamp(),
+    })
+  );
+
+  // Author Alice closes expired post and purges inline media
+  await assertSucceeds(
+    aliceDb.collection("pet_posts").doc("post_life_1").update({
+      status: "resolved",
+      mediaType: "none",
+      mediaBase64: null,
+      thumbnailBase64: null,
+      mediaPurgedAt: validTimestamp(),
+      updatedAt: validTimestamp(),
+    })
+  );
+
+  // Adoption with empty photoBase64 while available MUST fail (without photoUrl)
+  await assertFails(
+    aliceDb.collection("adoptions").doc("adopt_empty_avail").set({
+      ...validAdoptionPayload(ALICE_UID),
+      photoBase64: "",
+      storageProvider: "firestore",
+      expiresAt: futureExp,
+      extensionCount: 0,
+    })
+  );
+
+  // Valid adoption with R2-ready https photoUrl and empty inline photoBase64 succeeds
+  await assertSucceeds(
+    aliceDb.collection("adoptions").doc("adopt_r2_ready").set({
+      ...validAdoptionPayload(ALICE_UID),
+      photoBase64: "",
+      photoUrl: "https://media.safepet.example/adoptions/luna.webp",
+      storageProvider: "r2",
+      expiresAt: futureExp,
+      extensionCount: 0,
+    })
+  );
+
+  // Non-https photoUrl MUST fail
+  await assertFails(
+    aliceDb.collection("adoptions").doc("adopt_bad_url").set({
+      ...validAdoptionPayload(ALICE_UID),
+      photoBase64: "",
+      photoUrl: "http://insecure.example/luna.webp",
+      storageProvider: "r2",
+    })
+  );
+
+  // Available adoption closed & purged as adopted with empty photoBase64 succeeds
+  await assertSucceeds(
+    aliceDb.collection("adoptions").doc("adopt_life_1").set({
+      ...validAdoptionPayload(ALICE_UID),
+      storageProvider: "firestore",
+      expiresAt: futureExp,
+      extensionCount: 0,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("adoptions").doc("adopt_life_1").update({
+      status: "adopted",
+      photoBase64: "",
+      mediaPurgedAt: validTimestamp(),
+      updatedAt: validTimestamp(),
+    })
+  );
+});
+
+
