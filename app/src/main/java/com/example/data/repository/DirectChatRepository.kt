@@ -170,7 +170,16 @@ class DirectChatRepository(
       } else {
         val myName = currentDisplayName()
         val myPhoto = currentPhotoUrl()
-        val cleanTargetName = targetUserName.trim().ifBlank { "Usuario" }.take(60)
+        val peerProfile = runCatching {
+          db.collection(COLLECTION_PUBLIC_PROFILES).document(targetUserId).get().await()
+        }.getOrNull()
+        val peerProfileName = peerProfile
+          ?.takeIf { it.exists() }
+          ?.getString("displayName")
+          ?.trim()
+          ?.takeIf { it.isNotEmpty() }
+          ?.take(60)
+        val cleanTargetName = peerProfileName ?: targetUserName.trim().ifBlank { "Usuario" }.take(60)
         val cleanTargetPhoto = targetPhotoUrl?.take(500)?.takeIf { it.isNotBlank() }
 
         val myIsFirst = myUid < targetUserId

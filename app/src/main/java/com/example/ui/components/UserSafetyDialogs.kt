@@ -67,33 +67,20 @@ import coil.compose.AsyncImage
 import com.example.data.model.BlockedUser
 import com.example.data.model.UserQuickProfileTarget
 import com.example.data.model.UserReportReason
-import com.example.ui.theme.CoralDeepInk
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CoralPrimary
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.DeepCharcoalInk
-import com.example.ui.theme.EspressoInk
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
-import com.example.ui.theme.RoseDeepInk
-import com.example.ui.theme.RosePastelContainer
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmBlushSurface
-import com.example.ui.theme.WarmTaupe
 
 @Composable
 fun UserAvatarImage(
   displayName: String,
   photoUrl: String?,
   size: Dp = 44.dp,
-  containerColor: Color = CoralPastelContainer,
-  contentColor: Color = CoralDeepInk,
+  containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+  contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
   modifier: Modifier = Modifier,
 ) {
   Surface(
     color = containerColor,
     shape = CircleShape,
-    border = BorderStroke(1.5.dp, Color.White),
+    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surface),
     modifier = modifier.size(size),
   ) {
     Box(contentAlignment = Alignment.Center) {
@@ -142,10 +129,10 @@ fun UserQuickProfileDialog(
 ) {
   Dialog(onDismissRequest = onDismiss) {
     Surface(
-      color = Color.White,
+      color = MaterialTheme.colorScheme.surface,
       shape = RoundedCornerShape(28.dp),
       shadowElevation = 12.dp,
-      border = BorderStroke(1.dp, SoftClayOutline),
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
       modifier = Modifier
         .fillMaxWidth()
         .testTag("user_quick_profile_dialog"),
@@ -161,7 +148,7 @@ fun UserQuickProfileDialog(
           Icon(
             imageVector = Icons.Rounded.Close,
             contentDescription = "Cerrar ventana de usuario",
-            tint = WarmTaupe,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
 
@@ -184,7 +171,7 @@ fun UserQuickProfileDialog(
           Text(
             text = target.displayName,
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-            color = DeepCharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -193,7 +180,7 @@ fun UserQuickProfileDialog(
 
           if (isBlocked) {
             Surface(
-              color = RosePastelContainer,
+              color = MaterialTheme.colorScheme.errorContainer,
               shape = RoundedCornerShape(50),
             ) {
               Row(
@@ -203,20 +190,20 @@ fun UserQuickProfileDialog(
                 Icon(
                   imageVector = Icons.Outlined.Block,
                   contentDescription = null,
-                  tint = RoseDeepInk,
+                  tint = MaterialTheme.colorScheme.onErrorContainer,
                   modifier = Modifier.size(14.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                   text = "Usuario bloqueado",
                   style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                  color = RoseDeepInk,
+                  color = MaterialTheme.colorScheme.onErrorContainer,
                 )
               }
             }
           } else {
             Surface(
-              color = MintPastelContainer,
+              color = MaterialTheme.colorScheme.secondaryContainer,
               shape = RoundedCornerShape(50),
             ) {
               Row(
@@ -226,14 +213,14 @@ fun UserQuickProfileDialog(
                 Icon(
                   imageVector = Icons.Rounded.Lock,
                   contentDescription = null,
-                  tint = MintDeepInk,
+                  tint = MaterialTheme.colorScheme.onSecondaryContainer,
                   modifier = Modifier.size(13.dp),
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
                   text = if (isSelf) "Tu perfil público" else "Chat privado solo de texto",
                   style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                  color = MintDeepInk,
+                  color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
               }
             }
@@ -243,7 +230,7 @@ fun UserQuickProfileDialog(
             Text(
               text = "Así te ven otros usuarios cuando tocan tu nombre en publicaciones o comentarios.",
               style = MaterialTheme.typography.bodySmall,
-              color = WarmTaupe,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
               textAlign = TextAlign.Center,
             )
             Button(
@@ -259,7 +246,7 @@ fun UserQuickProfileDialog(
             Text(
               text = "Bloqueaste a esta persona. No podrán enviarse mensajes privados hasta que la desbloquees.",
               style = MaterialTheme.typography.bodySmall,
-              color = WarmTaupe,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
               textAlign = TextAlign.Center,
             )
             Button(
@@ -301,7 +288,7 @@ fun UserQuickProfileDialog(
               if (isOpeningChat) {
                 CircularProgressIndicator(
                   modifier = Modifier.size(18.dp),
-                  color = Color.White,
+                  color = MaterialTheme.colorScheme.onPrimary,
                   strokeWidth = 2.dp,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -320,7 +307,7 @@ fun UserQuickProfileDialog(
               }
             }
 
-            HorizontalDivider(color = SoftClayOutline.copy(alpha = 0.7f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
 
             Row(
               horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -330,7 +317,7 @@ fun UserQuickProfileDialog(
                 onClick = onBlockUser,
                 enabled = !isUpdatingSafety,
                 shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, SoftClayOutline),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                   .weight(1f)
                   .height(48.dp)
@@ -339,11 +326,11 @@ fun UserQuickProfileDialog(
                 Icon(
                   imageVector = Icons.Outlined.Block,
                   contentDescription = null,
-                  tint = EspressoInk,
+                  tint = MaterialTheme.colorScheme.onSurface,
                   modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Bloquear", color = EspressoInk, maxLines = 1)
+                Text("Bloquear", color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
               }
               OutlinedButton(
                 onClick = onReportUser,
@@ -381,9 +368,9 @@ fun BlockUserConfirmDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
-    containerColor = Color.White,
-    titleContentColor = DeepCharcoalInk,
-    textContentColor = EspressoInk,
+    containerColor = MaterialTheme.colorScheme.surface,
+    titleContentColor = MaterialTheme.colorScheme.onSurface,
+    textContentColor = MaterialTheme.colorScheme.onSurface,
     title = {
       Text(
         text = "Bloquear a $targetName",
@@ -400,7 +387,10 @@ fun BlockUserConfirmDialog(
       Button(
         onClick = onConfirm,
         enabled = !isBusy,
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+        colors = ButtonDefaults.buttonColors(
+          containerColor = MaterialTheme.colorScheme.error,
+          contentColor = MaterialTheme.colorScheme.onError,
+        ),
         modifier = Modifier.testTag("confirm_block_user_button"),
       ) {
         Text("Bloquear")
@@ -429,9 +419,9 @@ fun ReportChatUserDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    containerColor = Color.White,
-    titleContentColor = DeepCharcoalInk,
-    textContentColor = EspressoInk,
+    containerColor = MaterialTheme.colorScheme.surface,
+    titleContentColor = MaterialTheme.colorScheme.onSurface,
+    textContentColor = MaterialTheme.colorScheme.onSurface,
     title = {
       Text(
         text = if (messageExcerpt != null) "Denunciar mensaje" else "Denunciar a $targetUserName",
@@ -445,22 +435,22 @@ fun ReportChatUserDialog(
       ) {
         if (!messageExcerpt.isNullOrBlank()) {
           Surface(
-            color = WarmBlushSurface,
+            color = MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, SoftClayOutline),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(modifier = Modifier.padding(10.dp)) {
               Text(
                 text = "Mensaje reportado de $targetUserName:",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = WarmTaupe,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
               Spacer(modifier = Modifier.height(2.dp))
               Text(
                 text = "\"$messageExcerpt\"",
                 style = MaterialTheme.typography.bodySmall,
-                color = EspressoInk,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
               )
@@ -471,7 +461,7 @@ fun ReportChatUserDialog(
         Text(
           text = "Selecciona el motivo de la denuncia:",
           style = MaterialTheme.typography.bodySmall,
-          color = WarmTaupe,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         UserReportReason.entries.forEach { reason ->
@@ -491,7 +481,7 @@ fun ReportChatUserDialog(
             Text(
               text = reason.labelEs,
               style = MaterialTheme.typography.bodyMedium,
-              color = EspressoInk,
+              color = MaterialTheme.colorScheme.onSurface,
             )
           }
         }
@@ -504,12 +494,12 @@ fun ReportChatUserDialog(
           maxLines = 4,
           shape = RoundedCornerShape(14.dp),
           colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = CreamCanvas,
-            unfocusedContainerColor = CreamCanvas,
-            focusedTextColor = EspressoInk,
-            unfocusedTextColor = EspressoInk,
-            focusedLabelColor = CoralPrimary,
-            unfocusedLabelColor = WarmTaupe,
+            focusedContainerColor = MaterialTheme.colorScheme.background,
+            unfocusedContainerColor = MaterialTheme.colorScheme.background,
+            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+            focusedLabelColor = MaterialTheme.colorScheme.primary,
+            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
           ),
           modifier = Modifier
             .fillMaxWidth()
@@ -534,7 +524,7 @@ fun ReportChatUserDialog(
             Text(
               text = "Bloquear también a $targetUserName",
               style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-              color = DeepCharcoalInk,
+              color = MaterialTheme.colorScheme.onSurface,
             )
           }
         }
@@ -544,7 +534,10 @@ fun ReportChatUserDialog(
       Button(
         onClick = { onSubmit(selectedReason, details.takeIf { it.isNotBlank() }, alsoBlock) },
         enabled = !isBusy,
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+        colors = ButtonDefaults.buttonColors(
+          containerColor = MaterialTheme.colorScheme.error,
+          contentColor = MaterialTheme.colorScheme.onError,
+        ),
         modifier = Modifier.testTag("confirm_report_user_button"),
       ) {
         Text("Enviar denuncia")
@@ -567,9 +560,9 @@ fun BlockedUsersManagementDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
-    containerColor = Color.White,
-    titleContentColor = DeepCharcoalInk,
-    textContentColor = EspressoInk,
+    containerColor = MaterialTheme.colorScheme.surface,
+    titleContentColor = MaterialTheme.colorScheme.onSurface,
+    textContentColor = MaterialTheme.colorScheme.onSurface,
     title = {
       Text(
         text = "Usuarios bloqueados (${blockedUsers.size})",
@@ -588,13 +581,13 @@ fun BlockedUsersManagementDialog(
           Icon(
             imageVector = Icons.Rounded.CheckCircle,
             contentDescription = null,
-            tint = MintDeepInk,
+            tint = MaterialTheme.colorScheme.secondary,
             modifier = Modifier.size(34.dp),
           )
           Text(
             text = "No tienes usuarios bloqueados.",
             style = MaterialTheme.typography.bodyMedium,
-            color = WarmTaupe,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       } else {
@@ -606,9 +599,9 @@ fun BlockedUsersManagementDialog(
         ) {
           items(blockedUsers, key = { it.blockedUserId }) { blocked ->
             Surface(
-              color = WarmBlushSurface,
+              color = MaterialTheme.colorScheme.surfaceVariant,
               shape = RoundedCornerShape(16.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier.fillMaxWidth(),
             ) {
               Row(
@@ -624,7 +617,7 @@ fun BlockedUsersManagementDialog(
                 Text(
                   text = blocked.blockedUserName.ifBlank { "Usuario" },
                   style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                  color = DeepCharcoalInk,
+                  color = MaterialTheme.colorScheme.onSurface,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                   modifier = Modifier.weight(1f),

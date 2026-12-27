@@ -86,8 +86,8 @@ test("Unauthenticated users cannot read or write adoptions or private chats", as
 });
 
 test("Adoption lifecycle: author creates, community comments, author marks adopted, invalid fields rejected", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
 
   // Create valid adoption post (without @DocumentId `id`)
   await assertSucceeds(
@@ -130,6 +130,7 @@ test("Adoption lifecycle: author creates, community comments, author marks adopt
   );
   commentBatch.update(bobDb.collection("adoptions").doc("adopt_1"), {
     commentCount: 1,
+    lastCommentId: "c_1",
     updatedAt: validTimestamp(),
   });
   await assertSucceeds(commentBatch.commit());
@@ -176,9 +177,9 @@ test("Adoption lifecycle: author creates, community comments, author marks adopt
 });
 
 test("Private DM chats: strict participant isolation between adopter, owner, and outsider Eve", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
-  const eveDb = testEnv.authenticatedContext(EVE_UID).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
+  const eveDb = testEnv.authenticatedContext(EVE_UID, { name: "Eve" }).firestore();
 
   await assertSucceeds(
     aliceDb.collection("adoptions").doc("adopt_1").set(validAdoptionPayload(ALICE_UID))
@@ -342,7 +343,7 @@ function validPetPostPayload(authorId = ALICE_UID) {
 }
 
 test("Moderation: pet_posts reporting prevents self-report/duplicates and hides post into under_review after >5 reports", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
   const postId = "post_mod_1";
   await assertSucceeds(
     aliceDb.collection("pet_posts").doc(postId).set(validPetPostPayload(ALICE_UID))
@@ -364,7 +365,7 @@ test("Moderation: pet_posts reporting prevents self-report/duplicates and hides 
   await assertFails(selfBatch.commit());
 
   // Arbitrary report ID (non-deterministic) must fail
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
   await assertSucceeds(bobDb.collection("post_reports").doc(`post_${postId}_${BOB_UID}`).get());
   await assertFails(bobDb.collection("post_reports").doc(`post_${postId}_${ALICE_UID}`).get());
   await assertFails(
@@ -445,7 +446,7 @@ test("Moderation: pet_posts reporting prevents self-report/duplicates and hides 
 });
 
 test("Moderation: adoptions reporting keeps <=5 visible and moves >5 to under_review", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
   const adoptionId = "adopt_mod_1";
   await assertSucceeds(
     aliceDb.collection("adoptions").doc(adoptionId).set(validAdoptionPayload(ALICE_UID))
@@ -471,7 +472,7 @@ test("Moderation: adoptions reporting keeps <=5 visible and moves >5 to under_re
   }
 
   // Still visible to community at 5 reports (with reportCount = 5 for blurring)
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
   const visibleAtFive = await assertSucceeds(
     bobDb.collection("adoptions").where("status", "in", ["available", "adopted"]).get()
   );
@@ -506,8 +507,8 @@ test("Moderation: adoptions reporting keeps <=5 visible and moves >5 to under_re
 });
 
 test("Author editing: creators can edit text, location, traits, and media on pet_posts and adoptions; non-authors and under_review edits fail", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
 
   // 1. PetPost editing
   const postId = "post_edit_1";
@@ -627,8 +628,8 @@ test("Author editing: creators can edit text, location, traits, and media on pet
 });
 
 test("Public profiles: signed-in single get allowed, directory listing denied, owner-only writes", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
   const unauthDb = testEnv.unauthenticatedContext().firestore();
   const ts = validTimestamp();
 
@@ -660,9 +661,9 @@ test("Public profiles: signed-in single get allowed, directory listing denied, o
 });
 
 test("Direct chats: text-only enforcement, participant isolation, and block/unblock", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
-  const eveDb = testEnv.authenticatedContext(EVE_UID).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
+  const eveDb = testEnv.authenticatedContext(EVE_UID, { name: "Eve" }).firestore();
 
   const sortedUids = [ALICE_UID, BOB_UID].sort();
   const chatId = `${sortedUids[0]}__${sortedUids[1]}`;
@@ -802,8 +803,8 @@ test("Direct chats: text-only enforcement, participant isolation, and block/unbl
 });
 
 test("User chat reports: spam, offensive messages, and sexual content allowed; self-reports and tampering denied", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
 
   // Valid reports for spam, offensive, sexual_content
   for (const reason of ["spam_advertising", "offensive_messages", "sexual_content"]) {
@@ -847,8 +848,8 @@ test("User chat reports: spam, offensive messages, and sexual content allowed; s
 });
 
 test("Security hardening: report inflation, duplicate adoption chat IDs, mediaType mismatch, mismatched comment status, and non-HTTPS photoUrl rejected", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
   const ts = validTimestamp();
 
   // Setup valid post & adoption
@@ -918,6 +919,7 @@ test("Security hardening: report inflation, duplicate adoption chat IDs, mediaTy
   );
   badPostComment.update(bobDb.collection("pet_posts").doc(postId), {
     commentCount: 1,
+    lastCommentId: "c_bad",
     updatedAt: validTimestamp(),
   });
   await assertFails(badPostComment.commit());
@@ -936,6 +938,7 @@ test("Security hardening: report inflation, duplicate adoption chat IDs, mediaTy
   );
   badAdoptComment.update(bobDb.collection("adoptions").doc(adoptionId), {
     commentCount: 1,
+    lastCommentId: "c_bad",
     updatedAt: validTimestamp(),
   });
   await assertFails(badAdoptComment.commit());
@@ -971,8 +974,8 @@ test("Security hardening: report inflation, duplicate adoption chat IDs, mediaTy
 });
 
 test("Lifecycle & R2 readiness: author can extend and purge expired media; non-author denied; active adoption requires photo; external URLs require https", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
   const ts = validTimestamp();
   const futureExp = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
   const extendedExp = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000);
@@ -1069,4 +1072,449 @@ test("Lifecycle & R2 readiness: author can extend and purge expired media; non-a
   );
 });
 
+test("Audit #1 media bounds: image/video require payload or https url and enforce tightened base64 caps", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
+  const oversized250k = "a".repeat(250001);
 
+  // Image without mediaBase64 or mediaUrl MUST fail
+  await assertFails(
+    aliceDb.collection("pet_posts").doc("post_img_empty").set({
+      ...validPetPostPayload(ALICE_UID),
+      mediaType: "image",
+      mediaBase64: null,
+    })
+  );
+
+  // Video without thumbnailBase64 or thumbnailUrl MUST fail
+  await assertFails(
+    aliceDb.collection("pet_posts").doc("post_vid_nothumb").set({
+      ...validPetPostPayload(ALICE_UID),
+      mediaType: "video",
+      mediaBase64: "AAAA",
+      thumbnailBase64: null,
+    })
+  );
+
+  // Valid video with thumbnailBase64 succeeds
+  await assertSucceeds(
+    aliceDb.collection("pet_posts").doc("post_vid_ok").set({
+      ...validPetPostPayload(ALICE_UID),
+      mediaType: "video",
+      mediaBase64: "AAAA",
+      thumbnailBase64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ",
+    })
+  );
+
+  // Valid image with HTTPS mediaUrl and no inline base64 succeeds
+  await assertSucceeds(
+    aliceDb.collection("pet_posts").doc("post_img_url").set({
+      ...validPetPostPayload(ALICE_UID),
+      mediaType: "image",
+      mediaBase64: null,
+      mediaUrl: "https://media.safepet.example/posts/kai.webp",
+      storageProvider: "r2",
+    })
+  );
+
+  // Oversized image base64 (> 250KB) MUST fail on both pet_posts and adoptions
+  await assertFails(
+    aliceDb.collection("pet_posts").doc("post_img_big").set({
+      ...validPetPostPayload(ALICE_UID),
+      mediaType: "image",
+      mediaBase64: oversized250k,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("adoptions").doc("adopt_img_big").set({
+      ...validAdoptionPayload(ALICE_UID),
+      photoBase64: oversized250k,
+    })
+  );
+});
+
+test("Audit #2 anti-impersonation: token-bound author/sender names, reserved profile names blocked, peer names verified", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
+  const noNameDb = testEnv.authenticatedContext("noname_uid").firestore();
+  const ts = validTimestamp();
+
+  // Setup valid post, adoption, and public profile for Alice
+  await assertSucceeds(
+    aliceDb.collection("pet_posts").doc("post_imp_1").set(validPetPostPayload(ALICE_UID))
+  );
+  await assertSucceeds(
+    aliceDb.collection("adoptions").doc("adopt_imp_1").set(validAdoptionPayload(ALICE_UID))
+  );
+  await assertSucceeds(
+    aliceDb.collection("public_profiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Cami Providencia",
+      photoUrl: "https://example.com/camila.jpg",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Reserved staff terms blocked on users and public_profiles
+  for (const reserved of ["SafePet Admin", "Moderador", "Soporte", "Staff Oficial"]) {
+    await assertFails(
+      bobDb.collection("public_profiles").doc(BOB_UID).set({
+        userId: BOB_UID,
+        displayName: reserved,
+        createdAt: ts,
+        updatedAt: ts,
+      })
+    );
+    await assertFails(
+      bobDb.collection("users").doc(BOB_UID).set({
+        userId: BOB_UID,
+        displayName: reserved,
+        notificationsEnabled: true,
+        alertRadiusKm: 5,
+        createdAt: ts,
+        updatedAt: ts,
+      })
+    );
+  }
+
+  // Legitimate custom nickname on users succeeds
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Cami Providencia",
+      notificationsEnabled: true,
+      alertRadiusKm: 5,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Impersonation rejected on pet_posts and adoptions create
+  await assertFails(
+    aliceDb.collection("pet_posts").doc("post_spoof_name").set({
+      ...validPetPostPayload(ALICE_UID),
+      authorName: "Mateo",
+    })
+  );
+  await assertFails(
+    aliceDb.collection("adoptions").doc("adopt_spoof_name").set({
+      ...validAdoptionPayload(ALICE_UID),
+      authorName: "SafePet Admin",
+    })
+  );
+
+  // Impersonation rejected on pet_posts comment and adoptions comment
+  const spoofPostComment = bobDb.batch();
+  spoofPostComment.set(
+    bobDb.collection("pet_posts").doc("post_imp_1").collection("comments").doc("c_imp_1"),
+    {
+      postId: "post_imp_1",
+      postStatus: "active",
+      authorId: BOB_UID,
+      authorName: "Camila",
+      text: "Soy Camila falsa",
+      createdAt: validTimestamp(),
+    }
+  );
+  spoofPostComment.update(bobDb.collection("pet_posts").doc("post_imp_1"), {
+    commentCount: 1,
+    lastCommentId: "c_imp_1",
+    updatedAt: validTimestamp(),
+  });
+  await assertFails(spoofPostComment.commit());
+
+  const spoofAdoptComment = bobDb.batch();
+  spoofAdoptComment.set(
+    bobDb.collection("adoptions").doc("adopt_imp_1").collection("comments").doc("c_imp_a1"),
+    {
+      adoptionId: "adopt_imp_1",
+      adoptionStatus: "available",
+      authorId: BOB_UID,
+      authorName: "SafePet Admin",
+      text: "Soy admin falso",
+      createdAt: validTimestamp(),
+    }
+  );
+  spoofAdoptComment.update(bobDb.collection("adoptions").doc("adopt_imp_1"), {
+    commentCount: 1,
+    lastCommentId: "c_imp_a1",
+    updatedAt: validTimestamp(),
+  });
+  await assertFails(spoofAdoptComment.commit());
+
+  // Spoofed adopterName or ownerName on adoption_chats MUST fail
+  const adoptChatId = `adopt_imp_1_${BOB_UID}`;
+  await assertFails(
+    bobDb.collection("adoption_chats").doc(adoptChatId).set({
+      adoptionId: "adopt_imp_1",
+      petName: "Luna",
+      animalType: "cat",
+      ownerId: ALICE_UID,
+      ownerName: "Camila",
+      adopterId: BOB_UID,
+      adopterName: "SafePet Admin",
+      participantIds: [ALICE_UID, BOB_UID],
+      lastMessage: "",
+      lastSenderId: "",
+      messageCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertFails(
+    bobDb.collection("adoption_chats").doc(adoptChatId).set({
+      adoptionId: "adopt_imp_1",
+      petName: "Luna",
+      animalType: "cat",
+      ownerId: ALICE_UID,
+      ownerName: "Dueña Falsa",
+      adopterId: BOB_UID,
+      adopterName: "Mateo",
+      participantIds: [ALICE_UID, BOB_UID],
+      lastMessage: "",
+      lastSenderId: "",
+      messageCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Create valid adoption chat, then verify spoofed message senderName fails
+  await assertSucceeds(
+    bobDb.collection("adoption_chats").doc(adoptChatId).set({
+      adoptionId: "adopt_imp_1",
+      petName: "Luna",
+      animalType: "cat",
+      ownerId: ALICE_UID,
+      ownerName: "Camila",
+      adopterId: BOB_UID,
+      adopterName: "Mateo",
+      participantIds: [ALICE_UID, BOB_UID],
+      lastMessage: "",
+      lastSenderId: "",
+      messageCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  const spoofAdoptMsg = bobDb.batch();
+  spoofAdoptMsg.set(
+    bobDb.collection("adoption_chats").doc(adoptChatId).collection("messages").doc("m_spoof"),
+    {
+      chatId: adoptChatId,
+      senderId: BOB_UID,
+      senderName: "Camila",
+      participantIds: [ALICE_UID, BOB_UID],
+      text: "Mensaje suplantado",
+      createdAt: validTimestamp(),
+    }
+  );
+  spoofAdoptMsg.update(bobDb.collection("adoption_chats").doc(adoptChatId), {
+    lastMessage: "Mensaje suplantado",
+    lastSenderId: BOB_UID,
+    messageCount: 1,
+    updatedAt: validTimestamp(),
+  });
+  await assertFails(spoofAdoptMsg.commit());
+
+  // Direct chat: wrong caller name AND wrong peer name (vs public_profiles) MUST fail
+  const sortedUids = [ALICE_UID, BOB_UID].sort();
+  const dmId = `${sortedUids[0]}__${sortedUids[1]}`;
+  await assertFails(
+    bobDb.collection("direct_chats").doc(dmId).set({
+      user1Id: sortedUids[0],
+      user1Name: "Cami Providencia",
+      user2Id: sortedUids[1],
+      user2Name: "SafePet Admin",
+      participantIds: sortedUids,
+      lastMessage: "",
+      lastSenderId: "",
+      messageCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertFails(
+    bobDb.collection("direct_chats").doc(dmId).set({
+      user1Id: sortedUids[0],
+      user1Name: "Nombre Inventado",
+      user2Id: sortedUids[1],
+      user2Name: "Mateo",
+      participantIds: sortedUids,
+      lastMessage: "",
+      lastSenderId: "",
+      messageCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("direct_chats").doc(dmId).set({
+      user1Id: sortedUids[0],
+      user1Name: "Cami Providencia",
+      user2Id: sortedUids[1],
+      user2Name: "Mateo",
+      participantIds: sortedUids,
+      lastMessage: "",
+      lastSenderId: "",
+      messageCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  const spoofDmMsg = bobDb.batch();
+  spoofDmMsg.set(
+    bobDb.collection("direct_chats").doc(dmId).collection("messages").doc("dm_spoof"),
+    {
+      chatId: dmId,
+      senderId: BOB_UID,
+      senderName: "Camila",
+      participantIds: sortedUids,
+      text: "Mensaje directo suplantado",
+      createdAt: validTimestamp(),
+    }
+  );
+  spoofDmMsg.update(bobDb.collection("direct_chats").doc(dmId), {
+    lastMessage: "Mensaje directo suplantado",
+    lastSenderId: BOB_UID,
+    messageCount: 1,
+    updatedAt: validTimestamp(),
+  });
+  await assertFails(spoofDmMsg.commit());
+
+  // User without token.name can only post as "Amante Animal"
+  await assertFails(
+    noNameDb.collection("pet_posts").doc("post_noname_bad").set({
+      ...validPetPostPayload("noname_uid"),
+      authorName: "Mateo",
+    })
+  );
+  await assertSucceeds(
+    noNameDb.collection("pet_posts").doc("post_noname_ok").set({
+      ...validPetPostPayload("noname_uid"),
+      authorName: "Amante Animal",
+    })
+  );
+});
+
+test("Audit #3 comment counters: standalone inflation, missing/fake/reused/foreign lastCommentId rejected; valid atomic batch succeeds", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { name: "Camila" }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { name: "Mateo" }).firestore();
+
+  const postId = "post_cnt_1";
+  const adoptId = "adopt_cnt_1";
+  await assertSucceeds(
+    aliceDb.collection("pet_posts").doc(postId).set(validPetPostPayload(ALICE_UID))
+  );
+  await assertSucceeds(
+    aliceDb.collection("adoptions").doc(adoptId).set(validAdoptionPayload(ALICE_UID))
+  );
+
+  // Standalone counter inflation without creating a comment MUST fail
+  await assertFails(
+    bobDb.collection("pet_posts").doc(postId).update({
+      commentCount: 1,
+      updatedAt: validTimestamp(),
+    })
+  );
+  await assertFails(
+    bobDb.collection("adoptions").doc(adoptId).update({
+      commentCount: 1,
+      updatedAt: validTimestamp(),
+    })
+  );
+
+  // Fake lastCommentId not created in the same batch MUST fail
+  await assertFails(
+    bobDb.collection("pet_posts").doc(postId).update({
+      commentCount: 1,
+      lastCommentId: "fake_id_1",
+      updatedAt: validTimestamp(),
+    })
+  );
+  await assertFails(
+    bobDb.collection("adoptions").doc(adoptId).update({
+      commentCount: 1,
+      lastCommentId: "fake_id_2",
+      updatedAt: validTimestamp(),
+    })
+  );
+
+  // Valid atomic batch succeeds on pet_posts
+  const okPostBatch = bobDb.batch();
+  okPostBatch.set(
+    bobDb.collection("pet_posts").doc(postId).collection("comments").doc("pc_1"),
+    {
+      postId,
+      postStatus: "active",
+      authorId: BOB_UID,
+      authorName: "Mateo",
+      text: "Lo vi cerca del metro!",
+      createdAt: validTimestamp(),
+    }
+  );
+  okPostBatch.update(bobDb.collection("pet_posts").doc(postId), {
+    commentCount: 1,
+    lastCommentId: "pc_1",
+    updatedAt: validTimestamp(),
+  });
+  await assertSucceeds(okPostBatch.commit());
+
+  // Reusing already-existing lastCommentId MUST fail
+  await assertFails(
+    bobDb.collection("pet_posts").doc(postId).update({
+      commentCount: 2,
+      lastCommentId: "pc_1",
+      updatedAt: validTimestamp(),
+    })
+  );
+
+  // Alice trying to bump counter while pointing to Bob's new comment MUST fail
+  const hijackBatch = aliceDb.batch();
+  hijackBatch.set(
+    aliceDb.collection("pet_posts").doc(postId).collection("comments").doc("pc_bob_spoof"),
+    {
+      postId,
+      postStatus: "active",
+      authorId: BOB_UID,
+      authorName: "Mateo",
+      text: "Spoof",
+      createdAt: validTimestamp(),
+    }
+  );
+  hijackBatch.update(aliceDb.collection("pet_posts").doc(postId), {
+    commentCount: 2,
+    lastCommentId: "pc_bob_spoof",
+    updatedAt: validTimestamp(),
+  });
+  await assertFails(hijackBatch.commit());
+
+  // Valid atomic batch succeeds on adoptions
+  const okAdoptBatch = bobDb.batch();
+  okAdoptBatch.set(
+    bobDb.collection("adoptions").doc(adoptId).collection("comments").doc("ac_1"),
+    {
+      adoptionId: adoptId,
+      adoptionStatus: "available",
+      authorId: BOB_UID,
+      authorName: "Mateo",
+      text: "¿Sigue disponible?",
+      createdAt: validTimestamp(),
+    }
+  );
+  okAdoptBatch.update(bobDb.collection("adoptions").doc(adoptId), {
+    commentCount: 1,
+    lastCommentId: "ac_1",
+    updatedAt: validTimestamp(),
+  });
+  await assertSucceeds(okAdoptBatch.commit());
+
+  // Reusing existing commentId on adoptions MUST fail
+  await assertFails(
+    bobDb.collection("adoptions").doc(adoptId).update({
+      commentCount: 2,
+      lastCommentId: "ac_1",
+      updatedAt: validTimestamp(),
+    })
+  );
+});

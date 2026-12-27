@@ -84,20 +84,6 @@ import com.example.ai.PosterScannerService
 import com.example.ai.ScannedPostDraft
 import com.example.data.model.AnimalType
 import com.example.data.model.PostCategory
-import com.example.ui.theme.CoralDeepInk
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CoralPrimary
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.DeepCharcoalInk
-import com.example.ui.theme.EspressoInk
-import com.example.ui.theme.HoneyDeepInk
-import com.example.ui.theme.HoneyPastelContainer
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.SoftOatContainer
-import com.example.ui.theme.WarmBlushSurface
-import com.example.ui.theme.WarmTaupe
 import com.example.util.GeoPointData
 import com.example.util.LocationHelper
 import com.example.util.MediaHelper
@@ -229,7 +215,7 @@ fun PosterScannerSheet(
   }
 
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = Modifier
       .fillMaxSize()
       .imePadding()
@@ -260,7 +246,7 @@ fun PosterScannerSheet(
           Icon(
             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
             contentDescription = "Volver al mapa",
-            tint = DeepCharcoalInk,
+            tint = MaterialTheme.colorScheme.onSurface,
           )
         }
         Spacer(modifier = Modifier.width(6.dp))
@@ -268,7 +254,7 @@ fun PosterScannerSheet(
           Text(
             text = "Escanear cartel",
             style = MaterialTheme.typography.titleLarge,
-            color = DeepCharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
             text = when (step) {
@@ -278,7 +264,7 @@ fun PosterScannerSheet(
               is PosterScanStep.Review -> "Revisa los datos y elige la mejor foto"
             },
             style = MaterialTheme.typography.bodySmall,
-            color = WarmTaupe,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
@@ -309,7 +295,7 @@ fun PosterScannerSheet(
                 .fillMaxWidth()
                 .height(300.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .background(WarmBlushSurface),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
               Image(
                 bitmap = current.posterBitmap.asImageBitmap(),
@@ -320,9 +306,9 @@ fun PosterScannerSheet(
             }
 
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(20.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier
                 .fillMaxWidth()
                 .testTag("poster_analyzing_card"),
@@ -333,7 +319,7 @@ fun PosterScannerSheet(
                 modifier = Modifier.padding(16.dp),
               ) {
                 CircularProgressIndicator(
-                  color = CoralPrimary,
+                  color = MaterialTheme.colorScheme.primary,
                   strokeWidth = 3.dp,
                   modifier = Modifier.size(26.dp),
                 )
@@ -341,12 +327,12 @@ fun PosterScannerSheet(
                   Text(
                     text = "Leyendo datos y recortando fotos...",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = DeepCharcoalInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                   )
                   Text(
                     text = "Separamos el texto, dirección, teléfonos y cada foto de la mascota.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = WarmTaupe,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 }
               }
@@ -361,7 +347,7 @@ fun PosterScannerSheet(
                 .defaultMinSize(minHeight = 48.dp)
                 .testTag("cancel_poster_scan_button"),
             ) {
-              Text("Cancelar análisis", color = CoralDeepInk)
+              Text("Cancelar análisis", color = MaterialTheme.colorScheme.primary)
             }
           }
         }
@@ -381,7 +367,7 @@ fun PosterScannerSheet(
                   .fillMaxWidth()
                   .height(220.dp)
                   .clip(RoundedCornerShape(22.dp))
-                  .background(WarmBlushSurface),
+                  .background(MaterialTheme.colorScheme.surfaceVariant),
               ) {
                 Image(
                   bitmap = current.posterBitmap.asImageBitmap(),
@@ -423,8 +409,8 @@ fun PosterScannerSheet(
                 onClick = { startPosterAnalysis(current.posterBitmap) },
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
-                  containerColor = CoralPrimary,
-                  contentColor = Color.White,
+                  containerColor = MaterialTheme.colorScheme.primary,
+                  contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
                 modifier = Modifier
                   .fillMaxWidth()
@@ -506,9 +492,9 @@ private fun PosterCaptureContent(
       .padding(horizontal = 20.dp, vertical = 14.dp),
   ) {
     Surface(
-      color = WarmBlushSurface,
+      color = MaterialTheme.colorScheme.surfaceVariant,
       shape = RoundedCornerShape(26.dp),
-      border = BorderStroke(1.dp, SoftClayOutline),
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
       modifier = Modifier.fillMaxWidth(),
     ) {
       Column(
@@ -520,24 +506,24 @@ private fun PosterCaptureContent(
           contentAlignment = Alignment.Center,
           modifier = Modifier
             .size(68.dp)
-            .background(CoralPastelContainer, CircleShape),
+            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
         ) {
           Icon(
             imageVector = Icons.Rounded.DocumentScanner,
             contentDescription = null,
-            tint = CoralDeepInk,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.size(34.dp),
           )
         }
         Text(
           text = "Digitaliza un cartel de tu barrio",
           style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
           text = "Toma una foto del afiche. Leeremos el texto automáticamente y recortaremos cada foto de la mascota para que elijas la mejor antes de publicar.",
           style = MaterialTheme.typography.bodyMedium,
-          color = EspressoInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
       }
     }
@@ -546,8 +532,8 @@ private fun PosterCaptureContent(
       onClick = onTakePhoto,
       shape = RoundedCornerShape(50),
       colors = ButtonDefaults.buttonColors(
-        containerColor = CoralPrimary,
-        contentColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
       ),
       modifier = Modifier
         .fillMaxWidth()
@@ -565,10 +551,10 @@ private fun PosterCaptureContent(
     OutlinedButton(
       onClick = onPickFromGallery,
       shape = RoundedCornerShape(50),
-      border = BorderStroke(1.5.dp, SoftClayOutline),
+      border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
       colors = ButtonDefaults.outlinedButtonColors(
-        containerColor = Color.White,
-        contentColor = EspressoInk,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
       ),
       modifier = Modifier
         .fillMaxWidth()
@@ -584,7 +570,7 @@ private fun PosterCaptureContent(
     }
 
     Surface(
-      color = MintPastelContainer.copy(alpha = 0.7f),
+      color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
       shape = RoundedCornerShape(18.dp),
       modifier = Modifier.fillMaxWidth(),
     ) {
@@ -596,20 +582,20 @@ private fun PosterCaptureContent(
           Icon(
             imageVector = Icons.Rounded.AutoAwesome,
             contentDescription = null,
-            tint = MintDeepInk,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.size(18.dp),
           )
           Spacer(modifier = Modifier.width(8.dp))
           Text(
             text = "Consejos para un buen escaneo",
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-            color = MintDeepInk,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
           )
         }
         Text(
           text = "• Acércate lo suficiente para que las letras y fotos se vean nítidas.\n• Encuadra el cartel completo, incluyendo dirección y contacto.\n• Evita sombras fuertes o reflejos directos del flash.",
           style = MaterialTheme.typography.bodySmall,
-          color = MintDeepInk,
+          color = MaterialTheme.colorScheme.onSecondaryContainer,
         )
       }
     }
@@ -664,7 +650,7 @@ internal fun PosterScanReviewContent(
             .fillMaxWidth()
             .height(210.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(WarmBlushSurface),
+            .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
           Image(
             bitmap = selectedCrop.bitmap.asImageBitmap(),
@@ -711,7 +697,7 @@ internal fun PosterScanReviewContent(
             "Imagen del cartel"
           },
           style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
 
         Row(
@@ -726,9 +712,9 @@ internal fun PosterScanReviewContent(
               shape = RoundedCornerShape(16.dp),
               border = BorderStroke(
                 width = if (selected) 2.5.dp else 1.dp,
-                color = if (selected) CoralPrimary else SoftClayOutline,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
               ),
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               modifier = Modifier
                 .width(92.dp)
                 .clip(RoundedCornerShape(16.dp))
@@ -740,7 +726,7 @@ internal fun PosterScanReviewContent(
                   modifier = Modifier
                     .fillMaxWidth()
                     .height(74.dp)
-                    .background(WarmBlushSurface),
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                   Image(
                     bitmap = crop.bitmap.asImageBitmap(),
@@ -750,7 +736,7 @@ internal fun PosterScanReviewContent(
                   )
                   if (selected) {
                     Surface(
-                      color = CoralPrimary,
+                      color = MaterialTheme.colorScheme.primary,
                       shape = CircleShape,
                       modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -761,7 +747,7 @@ internal fun PosterScanReviewContent(
                         Icon(
                           imageVector = Icons.Rounded.Check,
                           contentDescription = "Seleccionada",
-                          tint = Color.White,
+                          tint = MaterialTheme.colorScheme.onPrimary,
                           modifier = Modifier.size(13.dp),
                         )
                       }
@@ -773,7 +759,7 @@ internal fun PosterScanReviewContent(
                   style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                   ),
-                  color = if (selected) CoralDeepInk else EspressoInk,
+                  color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                   modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
@@ -789,7 +775,7 @@ internal fun PosterScanReviewContent(
         Text(
           text = "Categoría y tipo de mascota",
           style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         FlowRow(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -801,10 +787,18 @@ internal fun PosterScanReviewContent(
               onClick = { category = cat },
               label = { Text(if (cat == PostCategory.LOST) "Perdida" else "Encontrada") },
               colors = FilterChipDefaults.filterChipColors(
-                containerColor = Color.White,
-                labelColor = EspressoInk,
-                selectedContainerColor = if (cat == PostCategory.LOST) HoneyPastelContainer else MintPastelContainer,
-                selectedLabelColor = if (cat == PostCategory.LOST) HoneyDeepInk else MintDeepInk,
+                containerColor = MaterialTheme.colorScheme.surface,
+                labelColor = MaterialTheme.colorScheme.onSurface,
+                selectedContainerColor = if (cat == PostCategory.LOST) {
+                  MaterialTheme.colorScheme.tertiaryContainer
+                } else {
+                  MaterialTheme.colorScheme.secondaryContainer
+                },
+                selectedLabelColor = if (cat == PostCategory.LOST) {
+                  MaterialTheme.colorScheme.onTertiaryContainer
+                } else {
+                  MaterialTheme.colorScheme.onSecondaryContainer
+                },
               ),
             )
           }
@@ -817,10 +811,12 @@ internal fun PosterScanReviewContent(
                 Icon(Icons.Rounded.Pets, contentDescription = null, modifier = Modifier.size(14.dp))
               },
               colors = FilterChipDefaults.filterChipColors(
-                containerColor = Color.White,
-                labelColor = EspressoInk,
-                selectedContainerColor = CoralPastelContainer,
-                selectedLabelColor = CoralDeepInk,
+                containerColor = MaterialTheme.colorScheme.surface,
+                labelColor = MaterialTheme.colorScheme.onSurface,
+                iconColor = MaterialTheme.colorScheme.onSurface,
+                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
               ),
             )
           }
@@ -835,10 +831,10 @@ internal fun PosterScanReviewContent(
         singleLine = true,
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
-          focusedContainerColor = Color.White,
-          unfocusedContainerColor = Color.White,
-          focusedTextColor = EspressoInk,
-          unfocusedTextColor = EspressoInk,
+          focusedContainerColor = MaterialTheme.colorScheme.surface,
+          unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+          focusedTextColor = MaterialTheme.colorScheme.onSurface,
+          unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
         ),
         modifier = Modifier
           .fillMaxWidth()
@@ -853,10 +849,10 @@ internal fun PosterScanReviewContent(
         maxLines = 6,
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
-          focusedContainerColor = Color.White,
-          unfocusedContainerColor = Color.White,
-          focusedTextColor = EspressoInk,
-          unfocusedTextColor = EspressoInk,
+          focusedContainerColor = MaterialTheme.colorScheme.surface,
+          unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+          focusedTextColor = MaterialTheme.colorScheme.onSurface,
+          unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
         ),
         modifier = Modifier
           .fillMaxWidth()
@@ -868,7 +864,7 @@ internal fun PosterScanReviewContent(
         onValueChange = { if (it.length <= 160) locationText = it },
         label = { Text("Dirección o sector detectado") },
         leadingIcon = {
-          Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = CoralPrimary)
+          Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         },
         supportingText = {
           Text("Intentaremos ubicar el pin automáticamente en esta dirección (podrás ajustarlo).")
@@ -876,10 +872,10 @@ internal fun PosterScanReviewContent(
         singleLine = true,
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
-          focusedContainerColor = Color.White,
-          unfocusedContainerColor = Color.White,
-          focusedTextColor = EspressoInk,
-          unfocusedTextColor = EspressoInk,
+          focusedContainerColor = MaterialTheme.colorScheme.surface,
+          unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+          focusedTextColor = MaterialTheme.colorScheme.onSurface,
+          unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
         ),
         modifier = Modifier
           .fillMaxWidth()
@@ -889,9 +885,9 @@ internal fun PosterScanReviewContent(
       // Privacy & editable contact phones section
       if (parsed.contactPhones.isNotEmpty() || phonesText.isNotBlank()) {
         Surface(
-          color = HoneyPastelContainer.copy(alpha = 0.72f),
+          color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
           shape = RoundedCornerShape(18.dp),
-          border = BorderStroke(1.dp, HoneyDeepInk.copy(alpha = 0.25f)),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.25f)),
           modifier = Modifier
             .fillMaxWidth()
             .testTag("poster_phones_privacy_card"),
@@ -907,19 +903,19 @@ internal fun PosterScanReviewContent(
               Icon(
                 imageVector = Icons.Rounded.PrivacyTip,
                 contentDescription = null,
-                tint = HoneyDeepInk,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.size(20.dp),
               )
               Text(
                 text = "Aviso de privacidad — Teléfonos detectados",
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = HoneyDeepInk,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
               )
             }
             Text(
               text = "Por privacidad, SafePet recomienda coordinar mediante comentarios o chat interno antes de publicar teléfonos personales. Puedes editarlos o decidir si incluirlos.",
               style = MaterialTheme.typography.bodySmall,
-              color = EspressoInk,
+              color = MaterialTheme.colorScheme.onTertiaryContainer,
             )
             OutlinedTextField(
               value = phonesText,
@@ -928,10 +924,10 @@ internal fun PosterScanReviewContent(
               singleLine = true,
               shape = RoundedCornerShape(14.dp),
               colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White,
-                focusedTextColor = EspressoInk,
-                unfocusedTextColor = EspressoInk,
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
               ),
               modifier = Modifier
                 .fillMaxWidth()
@@ -948,13 +944,13 @@ internal fun PosterScanReviewContent(
               Text(
                 text = "Incluir teléfonos en la descripción pública",
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                color = DeepCharcoalInk,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f),
               )
               Switch(
                 checked = includePhones,
                 onCheckedChange = { includePhones = it },
-                colors = SwitchDefaults.colors(checkedTrackColor = CoralPrimary),
+                colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier.testTag("poster_include_phones_switch"),
               )
             }
@@ -971,7 +967,7 @@ internal fun PosterScanReviewContent(
       ) {
         Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(modifier = Modifier.width(6.dp))
-        Text("Escanear otro cartel", color = WarmTaupe)
+        Text("Escanear otro cartel", color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
 
       Spacer(modifier = Modifier.height(6.dp))
@@ -979,9 +975,9 @@ internal fun PosterScanReviewContent(
 
     // Bottom confirm footer
     Surface(
-      color = Color.White,
+      color = MaterialTheme.colorScheme.surface,
       shadowElevation = 8.dp,
-      border = BorderStroke(1.dp, SoftClayOutline),
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
       modifier = Modifier.fillMaxWidth(),
     ) {
       Button(
@@ -1006,10 +1002,10 @@ internal fun PosterScanReviewContent(
         enabled = !isFinalizing && selectedCrop != null,
         shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
-          containerColor = CoralPrimary,
-          contentColor = Color.White,
-          disabledContainerColor = SoftOatContainer,
-          disabledContentColor = WarmTaupe,
+          containerColor = MaterialTheme.colorScheme.primary,
+          contentColor = MaterialTheme.colorScheme.onPrimary,
+          disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+          disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         modifier = Modifier
           .fillMaxWidth()
@@ -1019,7 +1015,7 @@ internal fun PosterScanReviewContent(
       ) {
         if (isFinalizing) {
           CircularProgressIndicator(
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onPrimary,
             strokeWidth = 2.5.dp,
             modifier = Modifier.size(20.dp),
           )

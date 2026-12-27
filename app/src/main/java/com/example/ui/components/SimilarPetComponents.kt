@@ -41,18 +41,11 @@ import com.example.ai.MatchConfidence
 import com.example.ai.SimilarPetMatch
 import com.example.data.model.PetPost
 import com.example.data.model.PostCategory
-import com.example.ui.theme.CoralPrimary
-import com.example.ui.theme.DeepCharcoalInk
-import com.example.ui.theme.EspressoInk
-import com.example.ui.theme.HoneyDeepInk
-import com.example.ui.theme.HoneyPastelContainer
+import com.example.ui.theme.DarkLavenderContainer
+import com.example.ui.theme.DarkLavenderInk
 import com.example.ui.theme.LavenderDeepInk
 import com.example.ui.theme.LavenderPastel
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmBlushSurface
-import com.example.ui.theme.WarmTaupe
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.viewmodel.SimilarityUiState
 import com.example.util.LocationHelper
 
@@ -74,9 +67,9 @@ fun SimilarPetsRecommendationSection(
   }
 
   Surface(
-    color = WarmBlushSurface,
+    color = MaterialTheme.colorScheme.surfaceVariant,
     shape = RoundedCornerShape(22.dp),
-    border = BorderStroke(1.dp, SoftClayOutline),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = modifier
       .fillMaxWidth()
       .testTag(if (isDraftMode) "draft_similarity_section" else "detail_similarity_section"),
@@ -92,7 +85,7 @@ fun SimilarPetsRecommendationSection(
         Icon(
           imageVector = Icons.Rounded.AutoAwesome,
           contentDescription = null,
-          tint = CoralPrimary,
+          tint = MaterialTheme.colorScheme.primary,
           modifier = Modifier.size(20.dp),
         )
         Spacer(modifier = Modifier.width(8.dp))
@@ -104,12 +97,12 @@ fun SimilarPetsRecommendationSection(
               "Publicaciones similares cercanas"
             },
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            color = DeepCharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
             text = "Comparamos tu foto con avisos activos de $targetLabel",
             style = MaterialTheme.typography.bodySmall,
-            color = WarmTaupe,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
         if (state !is SimilarityUiState.Loading) {
@@ -120,7 +113,7 @@ fun SimilarPetsRecommendationSection(
             Icon(
               imageVector = Icons.Rounded.Refresh,
               contentDescription = "Actualizar comparación con IA",
-              tint = EspressoInk,
+              tint = MaterialTheme.colorScheme.onSurface,
               modifier = Modifier.size(20.dp),
             )
           }
@@ -132,9 +125,9 @@ fun SimilarPetsRecommendationSection(
 
         is SimilarityUiState.Loading -> {
           Surface(
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, SoftClayOutline),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
               .fillMaxWidth()
               .testTag("similarity_loading_card"),
@@ -145,14 +138,14 @@ fun SimilarPetsRecommendationSection(
               modifier = Modifier.padding(14.dp),
             ) {
               CircularProgressIndicator(
-                color = CoralPrimary,
+                color = MaterialTheme.colorScheme.primary,
                 strokeWidth = 2.5.dp,
                 modifier = Modifier.size(20.dp),
               )
               Text(
                 text = "Comparando rasgos visuales con publicaciones cercanas...",
                 style = MaterialTheme.typography.bodySmall,
-                color = EspressoInk,
+                color = MaterialTheme.colorScheme.onSurface,
               )
             }
           }
@@ -206,9 +199,9 @@ fun SimilarPetsRecommendationSection(
         is SimilarityUiState.Success -> {
           if (state.matches.isEmpty()) {
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(16.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier
                 .fillMaxWidth()
                 .testTag("similarity_empty_card"),
@@ -221,7 +214,7 @@ fun SimilarPetsRecommendationSection(
                 Icon(
                   imageVector = Icons.Rounded.Pets,
                   contentDescription = null,
-                  tint = WarmTaupe,
+                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
                   modifier = Modifier.size(20.dp),
                 )
                 Text(
@@ -231,7 +224,7 @@ fun SimilarPetsRecommendationSection(
                     "Revisamos ${state.evaluatedCandidateCount} avisos cercanos con IA y no encontramos coincidencias visuales claras por ahora."
                   },
                   style = MaterialTheme.typography.bodySmall,
-                  color = EspressoInk,
+                  color = MaterialTheme.colorScheme.onSurface,
                 )
               }
             }
@@ -243,7 +236,7 @@ fun SimilarPetsRecommendationSection(
                 "Revisa estas publicaciones con animales similares:"
               },
               style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-              color = EspressoInk,
+              color = MaterialTheme.colorScheme.onSurface,
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -268,14 +261,17 @@ fun SimilarPetMatchCard(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val isDark = LocalIsDarkTheme.current
   val isHigh = match.confidence == MatchConfidence.HIGH
-  val badgeContainer = if (isHigh) MintPastelContainer else HoneyPastelContainer
-  val badgeInk = if (isHigh) MintDeepInk else HoneyDeepInk
+  val badgeContainer = if (isHigh) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer
+  val badgeInk = if (isHigh) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer
+  val lavenderContainer = if (isDark) DarkLavenderContainer else LavenderPastel
+  val lavenderInk = if (isDark) DarkLavenderInk else LavenderDeepInk
 
   Surface(
-    color = Color.White,
+    color = MaterialTheme.colorScheme.surface,
     shape = RoundedCornerShape(18.dp),
-    border = BorderStroke(1.dp, SoftClayOutline),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = modifier
       .fillMaxWidth()
       .defaultMinSize(minHeight = 48.dp)
@@ -314,12 +310,12 @@ fun SimilarPetMatchCard(
           }
 
           Surface(
-            color = LavenderPastel,
+            color = lavenderContainer,
             shape = RoundedCornerShape(50),
           ) {
             Text(
               text = LocationHelper.formatDistance(match.distanceKm),
-              color = LavenderDeepInk,
+              color = lavenderInk,
               style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
               modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             )
@@ -329,7 +325,7 @@ fun SimilarPetMatchCard(
         Text(
           text = match.post.title,
           style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
@@ -337,7 +333,7 @@ fun SimilarPetMatchCard(
         Text(
           text = match.reasonEs,
           style = MaterialTheme.typography.bodySmall,
-          color = EspressoInk,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 3,
           overflow = TextOverflow.Ellipsis,
         )
@@ -351,12 +347,12 @@ fun SimilarPetMatchCard(
           Text(
             text = "Ver aviso",
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = CoralPrimary,
+            color = MaterialTheme.colorScheme.primary,
           )
           Icon(
             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
             contentDescription = null,
-            tint = CoralPrimary,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(15.dp),
           )
         }

@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -26,20 +29,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ai.configureAppCheck
 import com.example.auth.AuthManager
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.MainFeatureScreen
 import com.example.ui.screens.TermsAcceptanceScreen
-import com.example.ui.theme.CreamCanvas
 import com.example.ui.theme.SafePetTheme
 import com.example.util.LegalPreferences
 import com.example.util.NearbyNotificationManager
+import com.example.util.ThemeMode
+import com.example.util.ThemePreferences
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 
@@ -69,10 +75,21 @@ class MainActivity : ComponentActivity() {
 
     setContent {
       val configuration = LocalConfiguration.current
+      val themeModeFlow = remember(this) { ThemePreferences.themeModeFlow(this) }
+      val themeMode by themeModeFlow.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+      val isDarkTheme = ThemePreferences.resolveIsDark(themeMode, isSystemInDarkTheme())
+      val view = LocalView.current
+
+      SideEffect {
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = !isDarkTheme
+        controller.isAppearanceLightNavigationBars = !isDarkTheme
+      }
+
       LaunchedEffect(configuration) {
         applyAdaptiveOrientation(configuration)
       }
-      SafePetTheme {
+      SafePetTheme(darkTheme = isDarkTheme) {
         AppNavigation(
           initialOpenPostId = pendingPostId,
           onConsumeInitialPostId = { pendingPostId = null },
@@ -127,7 +144,7 @@ fun AppNavigation(
 
   when (termsAccepted) {
     null -> {
-      Surface(color = CreamCanvas, modifier = Modifier.fillMaxSize()) {
+      Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Box(
           contentAlignment = Alignment.Center,
           modifier = Modifier.fillMaxSize(),

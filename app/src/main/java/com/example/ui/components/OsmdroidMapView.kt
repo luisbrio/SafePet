@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.model.PetPost
 import com.example.data.model.PostCategory
 import com.example.data.model.VetClinic
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.util.GeoPointData
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
@@ -107,6 +108,7 @@ private class OsmdroidMapHolder(
   var lastUserLocation: GeoPointData? = null,
   var lastVetClinics: List<VetClinic>? = null,
   var lastSelectedVetClinicId: String? = null,
+  var lastDarkTheme: Boolean? = null,
 )
 
 private fun ensureOsmdroidConfigured(context: Context) {
@@ -125,7 +127,7 @@ private fun ensureOsmdroidConfigured(context: Context) {
   }
 }
 
-private fun createSafeMapView(context: Context): MapView {
+private fun createSafeMapView(context: Context, darkTheme: Boolean): MapView {
   ensureOsmdroidConfigured(context)
   val appCtx = context.applicationContext
   val tileProvider = MapTileProviderBasic(
@@ -139,14 +141,22 @@ private fun createSafeMapView(context: Context): MapView {
     setDestroyMode(false)
     setTileSource(TileSourceFactory.MAPNIK)
     setMultiTouchControls(true)
-    setBackgroundColor(0xFFF3F1EA.toInt())
     zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-    overlayManager.tilesOverlay.apply {
-      loadingBackgroundColor = 0xFFF3F1EA.toInt()
-      loadingLineColor = 0xFFEAE7DF.toInt()
-      setColorFilter(GoogleMapsLightTileFilter)
-    }
+    applyMapThemeStyle(this, darkTheme)
   }
+}
+
+internal fun applyMapThemeStyle(map: MapView, darkTheme: Boolean) {
+  val bgColor = if (darkTheme) 0xFF231E1B.toInt() else 0xFFF3F1EA.toInt()
+  val gridLineColor = if (darkTheme) 0xFF332B27.toInt() else 0xFFEAE7DF.toInt()
+  val filter = if (darkTheme) WarmDarkTwilightTileFilter else GoogleMapsLightTileFilter
+  map.setBackgroundColor(bgColor)
+  map.overlayManager.tilesOverlay.apply {
+    loadingBackgroundColor = bgColor
+    loadingLineColor = gridLineColor
+    setColorFilter(filter)
+  }
+  map.invalidate()
 }
 
 private val GoogleMapsLightTileFilter: ColorMatrixColorFilter by lazy {
@@ -161,6 +171,24 @@ private val GoogleMapsLightTileFilter: ColorMatrixColorFilter by lazy {
   )
   desaturate.postConcat(brightLift)
   ColorMatrixColorFilter(desaturate)
+}
+
+internal fun buildWarmDarkMapColorMatrix(): ColorMatrix {
+  val desaturate = ColorMatrix().apply { setSaturation(0.32f) }
+  val warmInvert = ColorMatrix(
+    floatArrayOf(
+      -0.78f, 0f, 0f, 0f, 229f,
+      0f, -0.78f, 0f, 0f, 223f,
+      0f, 0f, -0.78f, 0f, 218f,
+      0f, 0f, 0f, 1f, 0f,
+    )
+  )
+  desaturate.postConcat(warmInvert)
+  return desaturate
+}
+
+private val WarmDarkTwilightTileFilter: ColorMatrixColorFilter by lazy {
+  ColorMatrixColorFilter(buildWarmDarkMapColorMatrix())
 }
 
 internal const val DEFAULT_COMMUNITY_MAP_ZOOM = 16.5
@@ -469,6 +497,7 @@ fun SafePetCommunityMap(
   selectedVetClinicId: String? = null,
   onVetClinicSelected: (VetClinic) -> Unit = {},
   onMapViewportChanged: (Double, Double) -> Unit = { _, _ -> },
+  darkTheme: Boolean = LocalIsDarkTheme.current,
 ) {
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -512,7 +541,7 @@ fun SafePetCommunityMap(
 
   AndroidView(
     factory = { ctx ->
-      createSafeMapView(ctx).apply {
+      createSafeMapView(ctx, darkTheme).apply {
         controller.setZoom(DEFAULT_COMMUNITY_MAP_ZOOM)
         val initialPoint =
           cameraTarget?.let { GeoPoint(it.latitude, it.longitude) }
@@ -523,6 +552,7 @@ fun SafePetCommunityMap(
         mapHolder.isDetached = false
         mapHolder.lastPosts = null
         mapHolder.lastVetClinics = null
+        mapHolder.lastDarkTheme = darkTheme
         addMapListener(object : MapListener {
           override fun onScroll(event: ScrollEvent?): Boolean {
             if (!mapHolder.isDetached) {
@@ -547,6 +577,10 @@ fun SafePetCommunityMap(
     },
     update = { map ->
       if (mapHolder.isDetached) return@AndroidView
+      if (mapHolder.lastDarkTheme != darkTheme) {
+        mapHolder.lastDarkTheme = darkTheme
+        applyMapThemeStyle(map, darkTheme)
+      }
       if (
         mapHolder.lastPosts == posts &&
         mapHolder.lastSelectedPostId == selectedPostId &&
@@ -646,6 +680,7 @@ fun InteractivePinPickerMap(
   recenterNonce: Int,
   onCoordinatesChanged: (Double, Double) -> Unit,
   modifier: Modifier = Modifier,
+  darkTheme: Boolean = LocalIsDarkTheme.current,
 ) {
   val lifecycleOwner = LocalLifecycleOwner.current
   val currentCallback by rememberUpdatedState(onCoordinatesChanged)
@@ -679,7 +714,7 @@ fun InteractivePinPickerMap(
   Box(modifier = modifier) {
     AndroidView(
       factory = { ctx ->
-        createSafeMapView(ctx).apply {
+        createSafeMapView(ctx, darkTheme).apply {
           controller.setZoom(16.0)
           controller.setCenter(GeoPoint(initialLatitude, initialLongitude))
 
@@ -708,9 +743,16 @@ fun InteractivePinPickerMap(
 
           mapHolder.mapView = this
           mapHolder.isDetached = false
+          mapHolder.lastDarkTheme = darkTheme
           if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             runCatching { onResume() }
           }
+        }
+      },
+      update = { map ->
+        if (!mapHolder.isDetached && mapHolder.lastDarkTheme != darkTheme) {
+          mapHolder.lastDarkTheme = darkTheme
+          applyMapThemeStyle(map, darkTheme)
         }
       },
       onRelease = { map ->

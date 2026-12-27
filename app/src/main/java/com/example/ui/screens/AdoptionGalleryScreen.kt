@@ -95,21 +95,15 @@ import com.example.data.model.PetSize
 import com.example.ui.components.ModeratedBlurOverlay
 import com.example.ui.components.formatRelativeTime
 import androidx.compose.material3.ButtonDefaults
-import com.example.ui.theme.CoralDeepInk
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CoralPrimary
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.DeepCharcoalInk
-import com.example.ui.theme.EspressoInk
+import com.example.ui.theme.DarkLavenderContainer
+import com.example.ui.theme.DarkLavenderInk
+import com.example.ui.theme.DarkSkyContainer
+import com.example.ui.theme.DarkSkyInk
 import com.example.ui.theme.LavenderDeepInk
 import com.example.ui.theme.LavenderPastel
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
-import com.example.ui.theme.MintSecondary
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.SkyDeepInk
 import com.example.ui.theme.SkyPastel
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmBlushSurface
 import com.example.ui.viewmodel.AdoptionUiState
 import com.example.ui.viewmodel.UiState
 import com.example.util.LocationHelper
@@ -141,8 +135,12 @@ fun AdoptionGalleryScreen(
   val secondaryFilterCount = uiState.filters.activeSecondaryFilterCount
   val totalFilterCount = uiState.filters.activeTotalFilterCount
 
+  val isDark = LocalIsDarkTheme.current
+  val lavenderBg = if (isDark) DarkLavenderContainer else LavenderPastel
+  val lavenderInk = if (isDark) DarkLavenderInk else LavenderDeepInk
+
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = modifier.fillMaxSize(),
   ) {
     Box(modifier = Modifier.fillMaxSize()) {
@@ -156,10 +154,10 @@ fun AdoptionGalleryScreen(
         }
         // Header pill + quick Instagram gallery actions
         Surface(
-          color = Color.White,
+          color = MaterialTheme.colorScheme.surface,
           shape = RoundedCornerShape(26.dp),
           shadowElevation = 4.dp,
-          border = BorderStroke(1.dp, SoftClayOutline),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
           modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .fillMaxWidth()
@@ -171,7 +169,7 @@ fun AdoptionGalleryScreen(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
           ) {
             Surface(
-              color = MintPastelContainer,
+              color = MaterialTheme.colorScheme.secondaryContainer,
               shape = CircleShape,
               modifier = Modifier.size(40.dp),
             ) {
@@ -179,7 +177,7 @@ fun AdoptionGalleryScreen(
                 Icon(
                   imageVector = Icons.Rounded.VolunteerActivism,
                   contentDescription = null,
-                  tint = MintDeepInk,
+                  tint = MaterialTheme.colorScheme.onSecondaryContainer,
                   modifier = Modifier.size(21.dp),
                 )
               }
@@ -252,7 +250,7 @@ fun AdoptionGalleryScreen(
                 Icon(
                   imageVector = Icons.Rounded.FilterList,
                   contentDescription = "Filtros de adopción",
-                  tint = DeepCharcoalInk,
+                  tint = MaterialTheme.colorScheme.onBackground,
                 )
               }
             }
@@ -272,10 +270,10 @@ fun AdoptionGalleryScreen(
             onClick = { onSelectAnimalType(null) },
             label = { Text("Todos") },
             colors = FilterChipDefaults.filterChipColors(
-              containerColor = Color.White,
-              labelColor = EspressoInk,
-              selectedContainerColor = CoralPastelContainer,
-              selectedLabelColor = CoralDeepInk,
+              containerColor = MaterialTheme.colorScheme.surface,
+              labelColor = MaterialTheme.colorScheme.onSurface,
+              selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+              selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
             modifier = Modifier.testTag("adoption_filter_all"),
           )
@@ -299,12 +297,12 @@ fun AdoptionGalleryScreen(
                 )
               },
               colors = FilterChipDefaults.filterChipColors(
-                containerColor = Color.White,
-                labelColor = EspressoInk,
-                iconColor = EspressoInk,
-                selectedContainerColor = MintPastelContainer,
-                selectedLabelColor = MintDeepInk,
-                selectedLeadingIconColor = MintDeepInk,
+                containerColor = MaterialTheme.colorScheme.surface,
+                labelColor = MaterialTheme.colorScheme.onSurface,
+                iconColor = MaterialTheme.colorScheme.onSurface,
+                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
               ),
               modifier = Modifier.testTag("adoption_filter_${animal.key}"),
             )
@@ -327,12 +325,12 @@ fun AdoptionGalleryScreen(
               )
             },
             colors = FilterChipDefaults.filterChipColors(
-              containerColor = Color.White,
-              labelColor = EspressoInk,
-              iconColor = EspressoInk,
-              selectedContainerColor = LavenderPastel,
-              selectedLabelColor = LavenderDeepInk,
-              selectedLeadingIconColor = LavenderDeepInk,
+              containerColor = MaterialTheme.colorScheme.surface,
+              labelColor = MaterialTheme.colorScheme.onSurface,
+              iconColor = MaterialTheme.colorScheme.onSurface,
+              selectedContainerColor = lavenderBg,
+              selectedLabelColor = lavenderInk,
+              selectedLeadingIconColor = lavenderInk,
             ),
             modifier = Modifier.testTag("adoption_secondary_filters_chip"),
           )
@@ -450,7 +448,7 @@ fun AdoptionGalleryScreen(
           },
           text = { Text("Dar en adopción", style = MaterialTheme.typography.labelLarge) },
           containerColor = MaterialTheme.colorScheme.secondary,
-          contentColor = Color.White,
+          contentColor = MaterialTheme.colorScheme.onSecondary,
           shape = RoundedCornerShape(50),
           modifier = Modifier
             .align(Alignment.BottomEnd)
@@ -477,11 +475,15 @@ private fun AdoptionGridCard(
   distanceLabel: String?,
   onClick: () -> Unit,
 ) {
+  val isDark = LocalIsDarkTheme.current
+  val lavenderBg = if (isDark) DarkLavenderContainer else LavenderPastel
+  val lavenderInk = if (isDark) DarkLavenderInk else LavenderDeepInk
+
   Surface(
-    color = Color.White,
+    color = MaterialTheme.colorScheme.surface,
     shape = RoundedCornerShape(22.dp),
     shadowElevation = 2.dp,
-    border = BorderStroke(1.dp, SoftClayOutline),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = Modifier
       .fillMaxWidth()
       .clickable { onClick() }
@@ -517,7 +519,7 @@ private fun AdoptionGridCard(
 
         if (distanceLabel != null) {
           Surface(
-            color = Color.White.copy(alpha = 0.92f),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
             shape = RoundedCornerShape(50),
             modifier = Modifier
               .align(Alignment.TopStart)
@@ -533,7 +535,7 @@ private fun AdoptionGridCard(
         }
 
         Surface(
-          color = if (adoption.adopted) LavenderPastel else MintPastelContainer,
+          color = if (adoption.adopted) lavenderBg else MaterialTheme.colorScheme.secondaryContainer,
           shape = RoundedCornerShape(50),
           modifier = Modifier
             .align(Alignment.TopEnd)
@@ -542,7 +544,7 @@ private fun AdoptionGridCard(
           Text(
             text = if (adoption.adopted) "Adoptado" else adoption.animalKind.labelEs,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = if (adoption.adopted) LavenderDeepInk else MintDeepInk,
+            color = if (adoption.adopted) lavenderInk else MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
           )
         }
@@ -615,11 +617,17 @@ private fun AdoptionInstagramFeedCard(
   onAuthorClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val isDark = LocalIsDarkTheme.current
+  val lavenderBg = if (isDark) DarkLavenderContainer else LavenderPastel
+  val lavenderInk = if (isDark) DarkLavenderInk else LavenderDeepInk
+  val skyBg = if (isDark) DarkSkyContainer else SkyPastel
+  val skyInk = if (isDark) DarkSkyInk else SkyDeepInk
+
   Surface(
-    color = Color.White,
+    color = MaterialTheme.colorScheme.surface,
     shape = RoundedCornerShape(24.dp),
     shadowElevation = 2.dp,
-    border = BorderStroke(1.dp, SoftClayOutline),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = modifier
       .fillMaxWidth()
       .clickable { onOpenDetail() },
@@ -645,12 +653,12 @@ private fun AdoptionInstagramFeedCard(
             contentAlignment = Alignment.Center,
             modifier = Modifier
               .size(38.dp)
-              .background(CoralPastelContainer, CircleShape),
+              .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
           ) {
             Text(
               text = adoption.authorName.take(1).uppercase(),
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-              color = CoralDeepInk,
+              color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
           }
           Spacer(modifier = Modifier.width(10.dp))
@@ -676,13 +684,13 @@ private fun AdoptionInstagramFeedCard(
         }
         if (distanceLabel != null) {
           Surface(
-            color = SkyPastel,
+            color = skyBg,
             shape = RoundedCornerShape(50),
           ) {
             Text(
               text = distanceLabel,
               style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-              color = SkyDeepInk,
+              color = skyInk,
               modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             )
           }
@@ -705,7 +713,7 @@ private fun AdoptionInstagramFeedCard(
         )
         if (adoption.adopted) {
           Surface(
-            color = LavenderPastel,
+            color = lavenderBg,
             shape = RoundedCornerShape(50),
             modifier = Modifier
               .align(Alignment.TopEnd)
@@ -714,7 +722,7 @@ private fun AdoptionInstagramFeedCard(
             Text(
               text = "Adoptado",
               style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-              color = LavenderDeepInk,
+              color = lavenderInk,
               modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
           }
@@ -772,13 +780,13 @@ private fun AdoptionInstagramFeedCard(
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
           )
           Surface(
-            color = MintPastelContainer,
+            color = MaterialTheme.colorScheme.secondaryContainer,
             shape = RoundedCornerShape(50),
           ) {
             Text(
               text = "${adoption.animalKind.labelEs} • ${adoption.petSex.labelEs} • ${adoption.petAgeGroup.labelEs} • ${adoption.petSize.labelEs}",
               style = MaterialTheme.typography.labelSmall,
-              color = MintDeepInk,
+              color = MaterialTheme.colorScheme.onSecondaryContainer,
               modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             )
           }
@@ -862,20 +870,23 @@ private fun AdoptionFiltersBottomSheet(
   onReset: () -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val isDark = LocalIsDarkTheme.current
+  val lavenderBg = if (isDark) DarkLavenderContainer else LavenderPastel
+  val lavenderInk = if (isDark) DarkLavenderInk else LavenderDeepInk
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val chipColors = FilterChipDefaults.filterChipColors(
-    containerColor = Color.White,
-    labelColor = EspressoInk,
-    iconColor = EspressoInk,
-    selectedContainerColor = MintPastelContainer,
-    selectedLabelColor = MintDeepInk,
-    selectedLeadingIconColor = MintDeepInk,
+    containerColor = MaterialTheme.colorScheme.surface,
+    labelColor = MaterialTheme.colorScheme.onSurface,
+    iconColor = MaterialTheme.colorScheme.onSurface,
+    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
   )
 
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = sheetState,
-    containerColor = CreamCanvas,
+    containerColor = MaterialTheme.colorScheme.background,
   ) {
     Column(
       modifier = Modifier
@@ -894,13 +905,13 @@ private fun AdoptionFiltersBottomSheet(
         Text(
           text = "Filtrar adopciones",
           style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         TextButton(
           onClick = onReset,
           modifier = Modifier.testTag("adoption_filters_reset_button"),
         ) {
-          Text("Limpiar todo", color = CoralPrimary)
+          Text("Limpiar todo", color = MaterialTheme.colorScheme.primary)
         }
       }
 
@@ -909,7 +920,7 @@ private fun AdoptionFiltersBottomSheet(
         Text(
           text = "Tipo de mascota",
           style = MaterialTheme.typography.titleSmall,
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         FlowRow(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -920,10 +931,10 @@ private fun AdoptionFiltersBottomSheet(
             onClick = { onUpdateFilters { it.copy(animalType = null) } },
             label = { Text("Todos") },
             colors = FilterChipDefaults.filterChipColors(
-              containerColor = Color.White,
-              labelColor = EspressoInk,
-              selectedContainerColor = CoralPastelContainer,
-              selectedLabelColor = CoralDeepInk,
+              containerColor = MaterialTheme.colorScheme.surface,
+              labelColor = MaterialTheme.colorScheme.onSurface,
+              selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+              selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
             modifier = Modifier.testTag("adoption_sheet_filter_all"),
           )
@@ -961,7 +972,7 @@ private fun AdoptionFiltersBottomSheet(
         Text(
           text = "Sexo",
           style = MaterialTheme.typography.titleSmall,
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         FlowRow(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -986,7 +997,7 @@ private fun AdoptionFiltersBottomSheet(
         Text(
           text = "Edad",
           style = MaterialTheme.typography.titleSmall,
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         FlowRow(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1011,7 +1022,7 @@ private fun AdoptionFiltersBottomSheet(
         Text(
           text = "Tamaño",
           style = MaterialTheme.typography.titleSmall,
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         FlowRow(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1036,7 +1047,7 @@ private fun AdoptionFiltersBottomSheet(
         Text(
           text = "Cuidados y estado",
           style = MaterialTheme.typography.titleSmall,
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         FlowRow(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1066,12 +1077,12 @@ private fun AdoptionFiltersBottomSheet(
               )
             },
             colors = FilterChipDefaults.filterChipColors(
-              containerColor = Color.White,
-              labelColor = EspressoInk,
-              iconColor = EspressoInk,
-              selectedContainerColor = LavenderPastel,
-              selectedLabelColor = LavenderDeepInk,
-              selectedLeadingIconColor = LavenderDeepInk,
+              containerColor = MaterialTheme.colorScheme.surface,
+              labelColor = MaterialTheme.colorScheme.onSurface,
+              iconColor = MaterialTheme.colorScheme.onSurface,
+              selectedContainerColor = lavenderBg,
+              selectedLabelColor = lavenderInk,
+              selectedLeadingIconColor = lavenderInk,
             ),
           )
         }
@@ -1081,8 +1092,8 @@ private fun AdoptionFiltersBottomSheet(
         onClick = onDismiss,
         shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
-          containerColor = MintSecondary,
-          contentColor = Color.White,
+          containerColor = MaterialTheme.colorScheme.secondary,
+          contentColor = MaterialTheme.colorScheme.onSecondary,
         ),
         modifier = Modifier
           .fillMaxWidth()
@@ -1134,7 +1145,7 @@ internal fun AdoptionPhotoImage(
   } else {
     Box(
       contentAlignment = Alignment.Center,
-      modifier = modifier.background(WarmBlushSurface),
+      modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
       Icon(
         imageVector = Icons.Rounded.Pets,

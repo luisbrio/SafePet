@@ -63,15 +63,6 @@ import coil.compose.AsyncImage
 import com.example.data.model.VetClinic
 import com.example.data.model.VetClinicDetails
 import com.example.data.model.VetGoogleReview
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.HoneyDeepInk
-import com.example.ui.theme.HoneyPastelContainer
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
-import com.example.ui.theme.RoseDeepInk
-import com.example.ui.theme.RosePastelContainer
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmBlushSurface
 import com.example.ui.viewmodel.UiState
 import com.example.util.GeoPointData
 import com.example.util.LocationHelper
@@ -101,7 +92,7 @@ fun VetClinicDetailSheet(
   }
 
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = Modifier
       .fillMaxSize()
       .testTag("vet_clinic_detail_sheet"),
@@ -132,7 +123,7 @@ fun VetClinicDetailSheet(
           color = Color.White,
           shape = CircleShape,
           shadowElevation = 2.dp,
-          border = BorderStroke(1.dp, SoftClayOutline),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
           modifier = Modifier.size(30.dp),
         ) {
           Box(contentAlignment = Alignment.Center) {
@@ -154,13 +145,13 @@ fun VetClinicDetailSheet(
         )
         if (distanceLabel != null) {
           Surface(
-            color = MintPastelContainer,
+            color = MaterialTheme.colorScheme.secondaryContainer,
             shape = RoundedCornerShape(50),
             modifier = Modifier.padding(end = 8.dp),
           ) {
             Text(
               text = distanceLabel,
-              color = MintDeepInk,
+              color = MaterialTheme.colorScheme.onSecondaryContainer,
               style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
               modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             )
@@ -253,7 +244,7 @@ fun VetClinicDetailSheet(
                 ) {
                   if (details.rating != null) {
                     Surface(
-                      color = HoneyPastelContainer,
+                      color = MaterialTheme.colorScheme.tertiaryContainer,
                       shape = RoundedCornerShape(50),
                     ) {
                       Row(
@@ -275,7 +266,7 @@ fun VetClinicDetailSheet(
                             }
                           },
                           style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                          color = HoneyDeepInk,
+                          color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                       }
                     }
@@ -283,12 +274,12 @@ fun VetClinicDetailSheet(
 
                   details.openNow?.let { isOpen ->
                     Surface(
-                      color = if (isOpen) MintPastelContainer else RosePastelContainer,
+                      color = if (isOpen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
                       shape = RoundedCornerShape(50),
                     ) {
                       Text(
                         text = if (isOpen) "Abierto ahora" else "Cerrado ahora",
-                        color = if (isOpen) MintDeepInk else RoseDeepInk,
+                        color = if (isOpen) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                       )
@@ -298,9 +289,9 @@ fun VetClinicDetailSheet(
 
                 // Address & details card
                 Surface(
-                  color = WarmBlushSurface,
+                  color = MaterialTheme.colorScheme.surfaceVariant,
                   shape = RoundedCornerShape(20.dp),
-                  border = BorderStroke(1.dp, SoftClayOutline),
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                   modifier = Modifier.fillMaxWidth(),
                 ) {
                   Column(
@@ -341,7 +332,7 @@ fun VetClinicDetailSheet(
                     }
 
                     if (details.weekdayHours.isNotEmpty()) {
-                      HorizontalDivider(color = SoftClayOutline)
+                      HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                       Row(verticalAlignment = Alignment.Top) {
                         Icon(
                           imageVector = Icons.Rounded.Schedule,
@@ -382,8 +373,8 @@ fun VetClinicDetailSheet(
                       onClick = { openDialer(context, details.phoneNumber) },
                       shape = RoundedCornerShape(50),
                       colors = ButtonDefaults.buttonColors(
-                        containerColor = MintPastelContainer,
-                        contentColor = MintDeepInk,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                       ),
                     ) {
                       Icon(
@@ -401,7 +392,7 @@ fun VetClinicDetailSheet(
                     OutlinedButton(
                       onClick = { openSafeWebUrl(context, mapsUrl) },
                       shape = RoundedCornerShape(50),
-                      border = BorderStroke(1.dp, SoftClayOutline),
+                      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                       Icon(
                         imageVector = Icons.Rounded.Directions,
@@ -418,7 +409,7 @@ fun VetClinicDetailSheet(
                     OutlinedButton(
                       onClick = { openSafeWebUrl(context, details.websiteUri) },
                       shape = RoundedCornerShape(50),
-                      border = BorderStroke(1.dp, SoftClayOutline),
+                      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                       Icon(
                         imageVector = Icons.Rounded.Language,
@@ -431,7 +422,7 @@ fun VetClinicDetailSheet(
                   }
                 }
 
-                HorizontalDivider(color = SoftClayOutline)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Text(
                   text = if (details.reviews.isNotEmpty()) {
@@ -448,9 +439,9 @@ fun VetClinicDetailSheet(
             if (details.reviews.isEmpty()) {
               item {
                 Surface(
-                  color = WarmBlushSurface,
+                  color = MaterialTheme.colorScheme.surfaceVariant,
                   shape = RoundedCornerShape(18.dp),
-                  border = BorderStroke(1.dp, SoftClayOutline),
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                   modifier = Modifier.fillMaxWidth(),
                 ) {
                   Column(
@@ -498,9 +489,9 @@ fun VetClinicDetailSheet(
 @Composable
 private fun VetReviewCard(review: VetGoogleReview) {
   Surface(
-    color = Color.White,
+    color = MaterialTheme.colorScheme.surface,
     shape = RoundedCornerShape(18.dp),
-    border = BorderStroke(1.dp, SoftClayOutline),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
@@ -525,12 +516,12 @@ private fun VetReviewCard(review: VetGoogleReview) {
             contentAlignment = Alignment.Center,
             modifier = Modifier
               .size(36.dp)
-              .background(HoneyPastelContainer, CircleShape),
+              .background(MaterialTheme.colorScheme.tertiaryContainer, CircleShape),
           ) {
             Text(
               text = review.authorName.take(1).uppercase(),
               style = MaterialTheme.typography.labelLarge,
-              color = HoneyDeepInk,
+              color = MaterialTheme.colorScheme.onTertiaryContainer,
             )
           }
         }

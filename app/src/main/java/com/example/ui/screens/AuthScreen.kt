@@ -78,8 +78,16 @@ import com.example.ui.theme.AuthMediaPillBg
 import com.example.ui.theme.AuthMediaPillInk
 import com.example.ui.theme.AuthPeachBottom
 import com.example.ui.theme.AuthPeachTop
+import com.example.ui.theme.DarkAuthPeachBottom
+import com.example.ui.theme.DarkAuthPeachTop
+import com.example.ui.theme.DarkLavenderContainer
+import com.example.ui.theme.DarkLavenderInk
 import com.example.ui.theme.DeepCharcoalInk
-import com.example.ui.theme.SoftClayOutline
+import com.example.ui.theme.HoneyDeepInk
+import com.example.ui.theme.HoneyPastelContainer
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.MintDeepInk
+import com.example.ui.theme.MintPastelContainer
 import com.example.util.MediaHelper
 
 private const val WORDMARK_ASPECT_RATIO = 732f / 180f
@@ -120,13 +128,19 @@ fun AuthScreen(
     )
   }
 
+  val isDark = LocalIsDarkTheme.current
+  val bgTop = if (isDark) DarkAuthPeachTop else AuthPeachTop
+  val bgBottom = if (isDark) DarkAuthPeachBottom else AuthPeachBottom
+  val subtitleColor = if (isDark) MaterialTheme.colorScheme.onBackground else DeepCharcoalInk
+  val termsColor = if (isDark) MaterialTheme.colorScheme.primary else AuthGoogleInk.copy(alpha = 0.85f)
+
   Box(modifier = Modifier.fillMaxSize()) {
     BoxWithConstraints(
       modifier = Modifier
         .fillMaxSize()
         .background(
         Brush.verticalGradient(
-          colors = listOf(AuthPeachTop, AuthPeachBottom)
+          colors = listOf(bgTop, bgBottom)
         )
       )
       .statusBarsPadding()
@@ -200,7 +214,7 @@ fun AuthScreen(
             lineHeight = 22.sp,
             fontWeight = FontWeight.Bold,
           ),
-          color = DeepCharcoalInk,
+          color = subtitleColor,
           textAlign = TextAlign.Center,
           modifier = Modifier.padding(horizontal = 4.dp),
         )
@@ -216,20 +230,20 @@ fun AuthScreen(
           PastelFeaturePill(
             icon = Icons.Rounded.LocationOn,
             label = "Mapa GPS",
-            containerColor = AuthMapPillBg,
-            contentColor = AuthMapPillInk,
+            containerColor = if (isDark) HoneyDeepInk else AuthMapPillBg,
+            contentColor = if (isDark) HoneyPastelContainer else AuthMapPillInk,
           )
           PastelFeaturePill(
             icon = Icons.Rounded.PhotoCamera,
             label = "Fotos y videos",
-            containerColor = AuthMediaPillBg,
-            contentColor = AuthMediaPillInk,
+            containerColor = if (isDark) MintDeepInk else AuthMediaPillBg,
+            contentColor = if (isDark) MintPastelContainer else AuthMediaPillInk,
           )
           PastelFeaturePill(
             icon = Icons.Rounded.NotificationsActive,
             label = "Alertas cercanas",
-            containerColor = AuthAlertPillBg,
-            contentColor = AuthAlertPillInk,
+            containerColor = if (isDark) DarkLavenderContainer else AuthAlertPillBg,
+            contentColor = if (isDark) DarkLavenderInk else AuthAlertPillInk,
           )
         }
 
@@ -278,12 +292,12 @@ fun AuthScreen(
           },
           enabled = !isBusy,
           shape = RoundedCornerShape(50),
-          border = BorderStroke(1.dp, AuthGooglePillBorder),
+          border = BorderStroke(1.dp, if (isDark) MaterialTheme.colorScheme.outline else AuthGooglePillBorder),
           colors = ButtonDefaults.buttonColors(
-            containerColor = AuthGooglePill,
-            contentColor = AuthGoogleInk,
-            disabledContainerColor = AuthGooglePill.copy(alpha = 0.72f),
-            disabledContentColor = AuthGoogleInk.copy(alpha = 0.75f),
+            containerColor = if (isDark) MaterialTheme.colorScheme.primary else AuthGooglePill,
+            contentColor = if (isDark) MaterialTheme.colorScheme.onPrimary else AuthGoogleInk,
+            disabledContainerColor = (if (isDark) MaterialTheme.colorScheme.primary else AuthGooglePill).copy(alpha = 0.72f),
+            disabledContentColor = (if (isDark) MaterialTheme.colorScheme.onPrimary else AuthGoogleInk).copy(alpha = 0.75f),
           ),
           elevation = ButtonDefaults.buttonElevation(
             defaultElevation = 2.dp,
@@ -297,7 +311,7 @@ fun AuthScreen(
           if (isLoadingGoogle || isCheckingAuto) {
             CircularProgressIndicator(
               modifier = Modifier.size(20.dp),
-              color = AuthGoogleInk,
+              color = if (isDark) MaterialTheme.colorScheme.onPrimary else AuthGoogleInk,
               strokeWidth = 2.4.dp,
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -331,7 +345,7 @@ fun AuthScreen(
               textDecoration = TextDecoration.Underline,
               fontWeight = FontWeight.SemiBold,
             ),
-            color = AuthGoogleInk.copy(alpha = 0.85f),
+            color = termsColor,
             textAlign = TextAlign.Center,
           )
         }
@@ -358,7 +372,7 @@ private fun PastelFeaturePill(
   Surface(
     color = containerColor,
     shape = RoundedCornerShape(50),
-    border = BorderStroke(1.dp, SoftClayOutline.copy(alpha = 0.65f)),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,

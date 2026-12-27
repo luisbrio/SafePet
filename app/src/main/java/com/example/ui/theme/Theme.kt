@@ -1,13 +1,18 @@
 package com.example.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+
+val LocalIsDarkTheme = compositionLocalOf { false }
 
 private val SafePetLightColorScheme = lightColorScheme(
   primary = CoralPrimary,
@@ -53,7 +58,7 @@ private val SafePetDarkColorScheme = darkColorScheme(
   onTertiary = HoneyDeepInk,
   tertiaryContainer = HoneyDeepInk,
   onTertiaryContainer = HoneyPastelContainer,
-  error = Color(0xFFF3A7C5),
+  error = DarkRoseAbuse,
   onError = RoseDeepInk,
   errorContainer = RoseDeepInk,
   onErrorContainer = RosePastelContainer,
@@ -61,9 +66,14 @@ private val SafePetDarkColorScheme = darkColorScheme(
   onBackground = CreamCanvas,
   surface = DarkWarmSurface,
   onSurface = CreamCanvas,
-  surfaceVariant = Color(0xFF382F2C),
-  onSurfaceVariant = Color(0xFFD6C7C0),
-  outline = Color(0xFF544742),
+  surfaceVariant = DarkWarmSurfaceVariant,
+  onSurfaceVariant = DarkWarmOnSurfaceVariant,
+  surfaceContainerLowest = DarkWarmSurfaceLowest,
+  surfaceContainerLow = DarkWarmSurfaceLow,
+  surfaceContainer = DarkWarmSurfaceContainer,
+  surfaceContainerHigh = DarkWarmSurfaceHigh,
+  outline = DarkWarmOutline,
+  outlineVariant = DarkWarmOutlineVariant,
 )
 
 val SafePetShapes = Shapes(
@@ -75,16 +85,18 @@ val SafePetShapes = Shapes(
 
 @Composable
 fun SafePetTheme(
-  darkTheme: Boolean = false,
+  darkTheme: Boolean = isSystemInDarkTheme(),
   content: @Composable () -> Unit,
 ) {
-  // Always honor SafePet's cohesive warm light pastel palette across all screens
   val colorScheme = if (darkTheme) SafePetDarkColorScheme else SafePetLightColorScheme
 
-  MaterialTheme(
-    colorScheme = colorScheme,
-    typography = SafePetTypography,
-    shapes = SafePetShapes,
-    content = content,
-  )
+  CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
+    MaterialTheme(
+      colorScheme = colorScheme,
+      typography = SafePetTypography,
+      shapes = SafePetShapes,
+      content = content,
+    )
+  }
 }
+

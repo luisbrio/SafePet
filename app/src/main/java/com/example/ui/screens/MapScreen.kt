@@ -157,20 +157,15 @@ import com.example.ui.components.categoryStyle
 import com.example.ui.components.formatRelativeTime
 import com.example.ui.components.rememberTuxedoCatController
 import com.example.ui.theme.AuthLogoTerracotta
-import com.example.ui.theme.CoralDeepInk
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CoralPrimary
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.DeepCharcoalInk
-import com.example.ui.theme.EspressoInk
+import com.example.ui.theme.DarkLavenderContainer
+import com.example.ui.theme.DarkLavenderInk
+import com.example.ui.theme.DarkSelectedChipWarm
 import com.example.ui.theme.GpsBlueAccent
 import com.example.ui.theme.LavenderDeepInk
 import com.example.ui.theme.LavenderPastel
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.PublishOrange
 import com.example.ui.theme.SelectedChipDarkBrown
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmBlushSurface
-import com.example.ui.theme.WarmTaupe
 import com.example.ui.viewmodel.AdoptionViewModel
 import com.example.ui.viewmodel.DirectChatViewModel
 import com.example.ui.viewmodel.SafePetViewModel
@@ -180,6 +175,8 @@ import com.example.util.CompanionPreferences
 import com.example.util.GeoPointData
 import com.example.util.LocationHelper
 import com.example.util.NearbyNotificationManager
+import com.example.util.ThemeMode
+import com.example.util.ThemePreferences
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -308,6 +305,8 @@ fun MainFeatureScreen(
   val snackbarHostState = remember { SnackbarHostState() }
   val selectedCompanion by CompanionPreferences.companionPetFlow(context)
     .collectAsStateWithLifecycle(initialValue = CompanionPet.CAT)
+  val selectedThemeMode by ThemePreferences.themeModeFlow(context)
+    .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
   val tuxedoCatController = rememberTuxedoCatController()
   val isCatCompanionVisible = activeSheet == ActiveOverlaySheet.NONE &&
     currentTab != MainTab.MESSAGES &&
@@ -514,7 +513,7 @@ fun MainFeatureScreen(
       Row(modifier = Modifier.fillMaxSize()) {
       if (useNavigationRail) {
         NavigationRail(
-          containerColor = Color.White,
+          containerColor = MaterialTheme.colorScheme.surface,
         ) {
           Spacer(modifier = Modifier.height(16.dp))
           NavigationRailItem(
@@ -554,7 +553,7 @@ fun MainFeatureScreen(
       }
 
       Scaffold(
-        containerColor = CreamCanvas,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
           SnackbarHost(
@@ -1150,6 +1149,12 @@ fun MainFeatureScreen(
               CompanionPreferences.setCompanionPet(context, chosenPet)
             }
           },
+          selectedThemeMode = selectedThemeMode,
+          onSelectThemeMode = { chosenMode ->
+            scope.launch {
+              ThemePreferences.setThemeMode(context, chosenMode)
+            }
+          },
         )
       }
 
@@ -1560,10 +1565,10 @@ private fun SafePetTopModeHeader(
         modifier = Modifier.testTag("profile_button"),
       ) {
         Surface(
-          color = CoralPastelContainer,
+          color = MaterialTheme.colorScheme.primaryContainer,
           shape = CircleShape,
           shadowElevation = 4.dp,
-          border = BorderStroke(2.dp, Color.White),
+          border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
           modifier = Modifier.size(38.dp),
         ) {
           Box(contentAlignment = Alignment.Center) {
@@ -1580,7 +1585,7 @@ private fun SafePetTopModeHeader(
               Icon(
                 imageVector = Icons.Rounded.Person,
                 contentDescription = "Mi perfil",
-                tint = CoralDeepInk,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(20.dp),
               )
             }
@@ -1642,10 +1647,10 @@ private fun TopModeSegmentedSwitcher(
   }
 
   Surface(
-    color = Color.White.copy(alpha = 0.96f),
+    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
     shape = RoundedCornerShape(50),
     shadowElevation = 6.dp,
-    border = BorderStroke(1.dp, SoftClayOutline.copy(alpha = 0.85f)),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)),
   ) {
     Box(modifier = Modifier.padding(3.dp)) {
       if (hasSnappedInitial && pillWidth.value > 0f && pillHeight.value > 0f) {
@@ -1721,7 +1726,7 @@ private fun TopModeTabSegment(
   modifier: Modifier = Modifier,
 ) {
   val contentColor by animateColorAsState(
-    targetValue = if (selected) Color.White else WarmTaupe,
+    targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
     animationSpec = tween(durationMillis = 180),
     label = "topModeTabColor",
   )
@@ -1773,6 +1778,12 @@ private fun MapCategoryFilterChipsRow(
   onSelectCategory: (PostCategory?) -> Unit,
   onToggleResolved: () -> Unit,
 ) {
+  val isDark = LocalIsDarkTheme.current
+  val allSelectedContainer = if (isDark) DarkSelectedChipWarm else SelectedChipDarkBrown
+  val allSelectedContent = if (isDark) SelectedChipDarkBrown else Color.White
+  val resolvedSelectedContainer = if (isDark) DarkLavenderContainer else LavenderPastel
+  val resolvedSelectedContent = if (isDark) DarkLavenderInk else LavenderDeepInk
+
   Row(
     horizontalArrangement = Arrangement.spacedBy(8.dp),
     modifier = Modifier
@@ -1799,25 +1810,25 @@ private fun MapCategoryFilterChipsRow(
         )
       },
       colors = FilterChipDefaults.filterChipColors(
-        containerColor = Color.White.copy(alpha = 0.96f),
-        labelColor = EspressoInk,
-        iconColor = EspressoInk,
-        selectedContainerColor = SelectedChipDarkBrown,
-        selectedLabelColor = Color.White,
-        selectedLeadingIconColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        labelColor = MaterialTheme.colorScheme.onSurface,
+        iconColor = MaterialTheme.colorScheme.onSurface,
+        selectedContainerColor = allSelectedContainer,
+        selectedLabelColor = allSelectedContent,
+        selectedLeadingIconColor = allSelectedContent,
       ),
       border = FilterChipDefaults.filterChipBorder(
         enabled = true,
         selected = allSelected,
-        borderColor = SoftClayOutline.copy(alpha = 0.7f),
-        selectedBorderColor = SelectedChipDarkBrown,
+        borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+        selectedBorderColor = allSelectedContainer,
       ),
       elevation = FilterChipDefaults.filterChipElevation(elevation = 3.dp),
       modifier = Modifier.testTag("filter_chip_all"),
     )
 
     PostCategory.entries.forEach { cat ->
-      val style = categoryStyle(cat)
+      val style = categoryStyle(cat, darkTheme = isDark)
       val selected = selectedCategoryFilter == cat
       val chipLabel = when (cat) {
         PostCategory.LOST -> "Perdido"
@@ -1847,9 +1858,9 @@ private fun MapCategoryFilterChipsRow(
           )
         },
         colors = FilterChipDefaults.filterChipColors(
-          containerColor = Color.White.copy(alpha = 0.96f),
-          labelColor = EspressoInk,
-          iconColor = EspressoInk,
+          containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+          labelColor = MaterialTheme.colorScheme.onSurface,
+          iconColor = MaterialTheme.colorScheme.onSurface,
           selectedContainerColor = style.containerColor,
           selectedLabelColor = style.contentColor,
           selectedLeadingIconColor = style.contentColor,
@@ -1857,7 +1868,7 @@ private fun MapCategoryFilterChipsRow(
         border = FilterChipDefaults.filterChipBorder(
           enabled = true,
           selected = selected,
-          borderColor = SoftClayOutline.copy(alpha = 0.7f),
+          borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
         ),
         elevation = FilterChipDefaults.filterChipElevation(elevation = 3.dp),
         modifier = Modifier.testTag("filter_chip_${cat.key}"),
@@ -1877,17 +1888,17 @@ private fun MapCategoryFilterChipsRow(
         )
       },
       colors = FilterChipDefaults.filterChipColors(
-        containerColor = Color.White.copy(alpha = 0.96f),
-        labelColor = EspressoInk,
-        iconColor = EspressoInk,
-        selectedContainerColor = LavenderPastel,
-        selectedLabelColor = LavenderDeepInk,
-        selectedLeadingIconColor = LavenderDeepInk,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        labelColor = MaterialTheme.colorScheme.onSurface,
+        iconColor = MaterialTheme.colorScheme.onSurface,
+        selectedContainerColor = resolvedSelectedContainer,
+        selectedLabelColor = resolvedSelectedContent,
+        selectedLeadingIconColor = resolvedSelectedContent,
       ),
       border = FilterChipDefaults.filterChipBorder(
         enabled = true,
         selected = showResolvedPosts,
-        borderColor = SoftClayOutline.copy(alpha = 0.7f),
+        borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
       ),
       elevation = FilterChipDefaults.filterChipElevation(elevation = 3.dp),
     )
@@ -1900,8 +1911,9 @@ private fun VetClinicsFloatingTogglePill(
   onToggleVetClinics: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val isDark = LocalIsDarkTheme.current
   val trackColor by animateColorAsState(
-    targetValue = if (showVetClinics) Color(0xFFD93025) else Color(0xFFCFC6BE),
+    targetValue = if (showVetClinics) Color(0xFFD93025) else if (isDark) Color(0xFF5D504B) else Color(0xFFCFC6BE),
     label = "vet_toggle_track_color",
   )
   val thumbOffset by animateDpAsState(
@@ -1926,7 +1938,7 @@ private fun VetClinicsFloatingTogglePill(
       .testTag("vet_clinics_toggle"),
   ) {
     Surface(
-      color = Color.White.copy(alpha = 0.96f),
+      color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
       shape = RoundedCornerShape(50),
       shadowElevation = 4.dp,
       border = BorderStroke(
@@ -1934,7 +1946,7 @@ private fun VetClinicsFloatingTogglePill(
         color = if (showVetClinics) {
           Color(0xFFD93025).copy(alpha = 0.42f)
         } else {
-          SoftClayOutline.copy(alpha = 0.75f)
+          MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
         },
       ),
     ) {
@@ -1946,7 +1958,7 @@ private fun VetClinicsFloatingTogglePill(
         Surface(
           color = Color.White,
           shape = CircleShape,
-          border = BorderStroke(1.dp, SoftClayOutline),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
           modifier = Modifier.size(18.dp),
         ) {
           Box(contentAlignment = Alignment.Center) {
@@ -1965,7 +1977,11 @@ private fun VetClinicsFloatingTogglePill(
             fontSize = 11.5.sp,
             letterSpacing = 0.5.sp,
           ),
-          color = if (showVetClinics) Color(0xFFB3261E) else EspressoInk.copy(alpha = 0.72f),
+          color = if (showVetClinics) {
+            if (isDark) Color(0xFFFF8A80) else Color(0xFFB3261E)
+          } else {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+          },
         )
         Box(
           contentAlignment = Alignment.CenterStart,
@@ -2015,7 +2031,7 @@ internal fun MapBottomOverlayControls(
       FloatingActionButton(
         onClick = onRecenterGpsClick,
         shape = CircleShape,
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surface,
         contentColor = GpsBlueAccent,
         elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
         modifier = Modifier
@@ -2035,10 +2051,10 @@ internal fun MapBottomOverlayControls(
         modifier = Modifier.fillMaxWidth(),
       ) {
         Surface(
-          color = Color.White.copy(alpha = 0.96f),
+          color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
           shape = RoundedCornerShape(50),
           shadowElevation = 4.dp,
-          border = BorderStroke(1.dp, SoftClayOutline.copy(alpha = 0.65f)),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
           modifier = Modifier
             .weight(1f, fill = false)
             .testTag("active_posts_count_pill"),
@@ -2049,7 +2065,7 @@ internal fun MapBottomOverlayControls(
               fontWeight = FontWeight.SemiBold,
               fontSize = 13.sp,
             ),
-            color = EspressoInk,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -2059,8 +2075,8 @@ internal fun MapBottomOverlayControls(
         Spacer(modifier = Modifier.width(12.dp))
 
         Surface(
-          color = CoralPrimary,
-          contentColor = Color.White,
+          color = MaterialTheme.colorScheme.primary,
+          contentColor = MaterialTheme.colorScheme.onPrimary,
           shape = RoundedCornerShape(50),
           shadowElevation = 6.dp,
           modifier = Modifier
@@ -2133,10 +2149,10 @@ private fun SafePetBottomNavBar(
       }
 
       Surface(
-        color = Color.White.copy(alpha = 0.98f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
         shape = RoundedCornerShape(30.dp),
         shadowElevation = 12.dp,
-        border = BorderStroke(1.dp, SoftClayOutline.copy(alpha = 0.7f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
         modifier = Modifier
           .fillMaxWidth()
           .padding(top = 18.dp),
@@ -2214,7 +2230,7 @@ private fun SafePetBottomNavBar(
 
       // Large, centered, elevated circular "Publicar" button matching mockup
       Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = CircleShape,
         shadowElevation = 10.dp,
         modifier = Modifier
@@ -2264,7 +2280,7 @@ private fun BottomBarNavItem(
   modifier: Modifier = Modifier,
   badgeCount: Int = 0,
 ) {
-  val contentColor = if (selected) DeepCharcoalInk else WarmTaupe
+  val contentColor = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
@@ -2320,10 +2336,10 @@ private fun SelectedPostPreviewCard(
   }
 
   Surface(
-    color = Color.White,
+    color = MaterialTheme.colorScheme.surface,
     shape = RoundedCornerShape(24.dp),
     shadowElevation = 10.dp,
-    border = BorderStroke(1.dp, SoftClayOutline),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = modifier
       .fillMaxWidth()
       .clickable { onOpenDetails() }
@@ -2418,7 +2434,7 @@ private fun PostsFeedView(
   modifier: Modifier = Modifier,
 ) {
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = modifier,
   ) {
     when (postsState) {
@@ -2491,9 +2507,9 @@ private fun PostsFeedView(
                 )
               }
               Surface(
-                color = Color.White,
+                color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(22.dp),
-                border = BorderStroke(1.dp, SoftClayOutline),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                   .fillMaxWidth()
                   .clickable { onPostClick(post) },

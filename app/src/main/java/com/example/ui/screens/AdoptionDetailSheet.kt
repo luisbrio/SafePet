@@ -83,21 +83,15 @@ import com.example.data.model.AdoptionPost
 import com.example.data.model.ReportReason
 import com.example.ui.components.ReportPostDialog
 import com.example.ui.components.formatRelativeTime
-import com.example.ui.theme.CoralDeepInk
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.EspressoInk
-import com.example.ui.theme.HoneyDeepInk
-import com.example.ui.theme.HoneyPastelContainer
+import com.example.ui.theme.DarkLavenderContainer
+import com.example.ui.theme.DarkLavenderInk
+import com.example.ui.theme.DarkSkyContainer
+import com.example.ui.theme.DarkSkyInk
 import com.example.ui.theme.LavenderDeepInk
 import com.example.ui.theme.LavenderPastel
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.SkyDeepInk
 import com.example.ui.theme.SkyPastel
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmBlushSurface
-import com.example.ui.theme.WarmTaupe
 import com.example.ui.viewmodel.UiState
 import com.example.ui.components.ExpirationWarningBanner
 import com.example.ui.components.PurgedMediaNotice
@@ -153,8 +147,14 @@ fun AdoptionDetailSheet(
     }
   }
 
+  val isDark = LocalIsDarkTheme.current
+  val lavenderContainer = if (isDark) DarkLavenderContainer else LavenderPastel
+  val lavenderInk = if (isDark) DarkLavenderInk else LavenderDeepInk
+  val skyContainer = if (isDark) DarkSkyContainer else SkyPastel
+  val skyInk = if (isDark) DarkSkyInk else SkyDeepInk
+
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = Modifier
       .fillMaxSize()
       .imePadding(),
@@ -259,7 +259,7 @@ fun AdoptionDetailSheet(
                 )
 
               Surface(
-                color = if (adoption.adopted) LavenderPastel else MintPastelContainer,
+                color = if (adoption.adopted) lavenderContainer else MaterialTheme.colorScheme.secondaryContainer,
                 shape = RoundedCornerShape(50),
                 modifier = Modifier
                   .align(Alignment.TopStart)
@@ -272,21 +272,21 @@ fun AdoptionDetailSheet(
                   Icon(
                     imageVector = if (adoption.adopted) Icons.Rounded.CheckCircle else Icons.Rounded.VolunteerActivism,
                     contentDescription = null,
-                    tint = if (adoption.adopted) LavenderDeepInk else MintDeepInk,
+                    tint = if (adoption.adopted) lavenderInk else MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(16.dp),
                   )
                   Spacer(modifier = Modifier.width(6.dp))
                   Text(
                     text = if (adoption.adopted) "Adoptado" else "En adopción",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = if (adoption.adopted) LavenderDeepInk else MintDeepInk,
+                    color = if (adoption.adopted) lavenderInk else MaterialTheme.colorScheme.onSecondaryContainer,
                   )
                 }
               }
 
               if (distanceLabel != null) {
                 Surface(
-                  color = Color.White.copy(alpha = 0.94f),
+                  color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                   shape = RoundedCornerShape(50),
                   modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -295,7 +295,7 @@ fun AdoptionDetailSheet(
                   Text(
                     text = distanceLabel,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                   )
                 }
@@ -308,26 +308,26 @@ fun AdoptionDetailSheet(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              TraitPill(adoption.animalKind.labelEs, SkyPastel, SkyDeepInk, Icons.Rounded.Pets)
-              TraitPill(adoption.petSex.labelEs, CoralPastelContainer, CoralDeepInk)
-              TraitPill(adoption.petAgeGroup.labelEs, HoneyPastelContainer, HoneyDeepInk)
-              TraitPill("Tamaño ${adoption.petSize.labelEs.lowercase()}", LavenderPastel, LavenderDeepInk)
+              TraitPill(adoption.animalKind.labelEs, skyContainer, skyInk, Icons.Rounded.Pets)
+              TraitPill(adoption.petSex.labelEs, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+              TraitPill(adoption.petAgeGroup.labelEs, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+              TraitPill("Tamaño ${adoption.petSize.labelEs.lowercase()}", lavenderContainer, lavenderInk)
               if (!adoption.breed.isNullOrBlank()) {
-                TraitPill(adoption.breed, WarmBlushSurface, MaterialTheme.colorScheme.onBackground)
+                TraitPill(adoption.breed, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface)
               }
               if (adoption.vaccinated) {
-                TraitPill("Vacunado", MintPastelContainer, MintDeepInk, Icons.Rounded.MedicalServices)
+                TraitPill("Vacunado", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Icons.Rounded.MedicalServices)
               }
               if (adoption.sterilized) {
-                TraitPill("Esterilizado", MintPastelContainer, MintDeepInk, Icons.Rounded.CheckCircle)
+                TraitPill("Esterilizado", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Icons.Rounded.CheckCircle)
               }
             }
 
             // Publisher & location meta card
             Surface(
-              color = WarmBlushSurface,
+              color = MaterialTheme.colorScheme.surfaceVariant,
               shape = RoundedCornerShape(18.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier.fillMaxWidth(),
             ) {
               Column(
@@ -441,8 +441,8 @@ fun AdoptionDetailSheet(
                       onClick = { onMarkAsAdopted(adoption.id) },
                       shape = RoundedCornerShape(50),
                       colors = ButtonDefaults.buttonColors(
-                        containerColor = MintPastelContainer,
-                        contentColor = MintDeepInk,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                       ),
                       modifier = Modifier
                         .weight(1f)
@@ -485,7 +485,7 @@ fun AdoptionDetailSheet(
                 if (isOpeningChat) {
                   CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     strokeWidth = 2.dp,
                   )
                   Spacer(modifier = Modifier.width(8.dp))
@@ -520,7 +520,7 @@ fun AdoptionDetailSheet(
               }
             }
 
-            HorizontalDivider(color = SoftClayOutline)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
               Icon(
@@ -565,7 +565,7 @@ fun AdoptionDetailSheet(
             if (commentsState.data.isEmpty()) {
               item {
                 Surface(
-                  color = WarmBlushSurface,
+                  color = MaterialTheme.colorScheme.surfaceVariant,
                   shape = RoundedCornerShape(16.dp),
                   modifier = Modifier
                     .fillMaxWidth()
@@ -596,7 +596,7 @@ fun AdoptionDetailSheet(
 
       // Sticky comment composer
       Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth(),
       ) {
@@ -609,14 +609,14 @@ fun AdoptionDetailSheet(
           OutlinedTextField(
             value = commentText,
             onValueChange = { if (it.length <= 500) commentText = it },
-            placeholder = { Text("Haz una pregunta o comentario...", color = WarmTaupe) },
+            placeholder = { Text("Haz una pregunta o comentario...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             maxLines = 3,
             shape = RoundedCornerShape(24.dp),
             colors = OutlinedTextFieldDefaults.colors(
-              focusedContainerColor = CreamCanvas,
-              unfocusedContainerColor = CreamCanvas,
-              focusedTextColor = EspressoInk,
-              unfocusedTextColor = EspressoInk,
+              focusedContainerColor = MaterialTheme.colorScheme.background,
+              unfocusedContainerColor = MaterialTheme.colorScheme.background,
+              focusedTextColor = MaterialTheme.colorScheme.onBackground,
+              unfocusedTextColor = MaterialTheme.colorScheme.onBackground,
             ),
             modifier = Modifier
               .weight(1f)
@@ -624,7 +624,7 @@ fun AdoptionDetailSheet(
           )
           Spacer(modifier = Modifier.width(8.dp))
           Surface(
-            color = if (commentText.isNotBlank()) MaterialTheme.colorScheme.primary else CoralPastelContainer,
+            color = if (commentText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
             shape = CircleShape,
             modifier = Modifier.size(48.dp),
           ) {
@@ -640,14 +640,14 @@ fun AdoptionDetailSheet(
               if (isSubmittingComment) {
                 CircularProgressIndicator(
                   modifier = Modifier.size(20.dp),
-                  color = Color.White,
+                  color = MaterialTheme.colorScheme.onPrimary,
                   strokeWidth = 2.dp,
                 )
               } else {
                 Icon(
                   imageVector = Icons.AutoMirrored.Rounded.Send,
                   contentDescription = "Enviar comentario",
-                  tint = if (commentText.isNotBlank()) Color.White else CoralDeepInk,
+                  tint = if (commentText.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
                 )
               }
             }
@@ -768,9 +768,9 @@ private fun AdoptionCommentCard(
   modifier: Modifier = Modifier,
 ) {
   Surface(
-    color = Color.White,
+    color = MaterialTheme.colorScheme.surface,
     shape = RoundedCornerShape(18.dp),
-    border = BorderStroke(1.dp, SoftClayOutline),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = modifier.fillMaxWidth(),
   ) {
     Row(
@@ -783,13 +783,13 @@ private fun AdoptionCommentCard(
           .minimumInteractiveComponentSize()
           .size(34.dp)
           .clip(CircleShape)
-          .background(MintPastelContainer, CircleShape)
+          .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
           .clickable { onAuthorClick() },
       ) {
         Text(
           text = comment.authorName.take(1).uppercase(),
           style = MaterialTheme.typography.labelLarge,
-          color = MintDeepInk,
+          color = MaterialTheme.colorScheme.onSecondaryContainer,
         )
       }
       Column(modifier = Modifier.weight(1f)) {

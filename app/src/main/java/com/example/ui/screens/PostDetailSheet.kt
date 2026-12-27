@@ -75,16 +75,11 @@ import com.example.ui.components.CategoryPill
 import com.example.ui.components.PostMediaViewer
 import com.example.ui.components.ReportPostDialog
 import com.example.ui.components.formatRelativeTime
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.EspressoInk
+import com.example.ui.theme.DarkLavenderContainer
+import com.example.ui.theme.DarkLavenderInk
 import com.example.ui.theme.LavenderDeepInk
 import com.example.ui.theme.LavenderPastel
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmBlushSurface
-import com.example.ui.theme.WarmTaupe
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.viewmodel.SimilarityUiState
 import com.example.ui.viewmodel.UiState
 import com.example.util.GeoPointData
@@ -134,8 +129,12 @@ fun PostDetailSheet(
     }
   }
 
+  val isDark = LocalIsDarkTheme.current
+  val lavenderContainer = if (isDark) DarkLavenderContainer else LavenderPastel
+  val lavenderInk = if (isDark) DarkLavenderInk else LavenderDeepInk
+
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = Modifier
       .fillMaxSize()
       .imePadding(),
@@ -227,12 +226,12 @@ fun PostDetailSheet(
               AnimalTypePill(animalType = post.animalKind)
               if (distanceLabel != null) {
                 Surface(
-                  color = LavenderPastel,
+                  color = lavenderContainer,
                   shape = RoundedCornerShape(50),
                 ) {
                   Text(
                     text = distanceLabel,
-                    color = LavenderDeepInk,
+                    color = lavenderInk,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                   )
@@ -248,9 +247,9 @@ fun PostDetailSheet(
 
             // Author & location meta card
             Surface(
-              color = WarmBlushSurface,
+              color = MaterialTheme.colorScheme.surfaceVariant,
               shape = RoundedCornerShape(18.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier.fillMaxWidth(),
             ) {
               Column(
@@ -374,8 +373,8 @@ fun PostDetailSheet(
                       onClick = { onMarkResolved(post.id) },
                       shape = RoundedCornerShape(50),
                       colors = ButtonDefaults.buttonColors(
-                        containerColor = MintPastelContainer,
-                        contentColor = MintDeepInk,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                       ),
                       modifier = Modifier
                         .weight(1f)
@@ -438,7 +437,7 @@ fun PostDetailSheet(
               onRetry = { onRefreshSimilar(post) },
             )
 
-            HorizontalDivider(color = SoftClayOutline)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
               Icon(
@@ -483,7 +482,7 @@ fun PostDetailSheet(
             if (commentsState.data.isEmpty()) {
               item {
                 Surface(
-                  color = WarmBlushSurface,
+                  color = MaterialTheme.colorScheme.surfaceVariant,
                   shape = RoundedCornerShape(16.dp),
                   modifier = Modifier
                     .fillMaxWidth()
@@ -514,7 +513,7 @@ fun PostDetailSheet(
 
       // Sticky comment input bar
       Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth(),
       ) {
@@ -527,14 +526,14 @@ fun PostDetailSheet(
           OutlinedTextField(
             value = commentText,
             onValueChange = { if (it.length <= 500) commentText = it },
-            placeholder = { Text("Escribe un comentario o pregunta...", color = WarmTaupe) },
+            placeholder = { Text("Escribe un comentario o pregunta...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             maxLines = 3,
             shape = RoundedCornerShape(24.dp),
             colors = OutlinedTextFieldDefaults.colors(
-              focusedContainerColor = CreamCanvas,
-              unfocusedContainerColor = CreamCanvas,
-              focusedTextColor = EspressoInk,
-              unfocusedTextColor = EspressoInk,
+              focusedContainerColor = MaterialTheme.colorScheme.background,
+              unfocusedContainerColor = MaterialTheme.colorScheme.background,
+              focusedTextColor = MaterialTheme.colorScheme.onBackground,
+              unfocusedTextColor = MaterialTheme.colorScheme.onBackground,
             ),
             modifier = Modifier
               .weight(1f)
@@ -542,7 +541,7 @@ fun PostDetailSheet(
           )
           Spacer(modifier = Modifier.width(8.dp))
           Surface(
-            color = if (commentText.isNotBlank()) MaterialTheme.colorScheme.primary else CoralPastelContainer,
+            color = if (commentText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
             shape = CircleShape,
             modifier = Modifier.size(48.dp),
           ) {
@@ -560,14 +559,14 @@ fun PostDetailSheet(
               if (isSubmittingComment) {
                 CircularProgressIndicator(
                   modifier = Modifier.size(20.dp),
-                  color = Color.White,
+                  color = MaterialTheme.colorScheme.onPrimary,
                   strokeWidth = 2.dp,
                 )
               } else {
                 Icon(
                   imageVector = Icons.AutoMirrored.Rounded.Send,
                   contentDescription = "Enviar comentario",
-                  tint = if (commentText.isNotBlank()) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                  tint = if (commentText.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
                 )
               }
             }
@@ -619,9 +618,9 @@ private fun CommentItemCard(
   modifier: Modifier = Modifier,
 ) {
   Surface(
-    color = Color.White,
+    color = MaterialTheme.colorScheme.surface,
     shape = RoundedCornerShape(18.dp),
-    border = BorderStroke(1.dp, SoftClayOutline),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = modifier.fillMaxWidth(),
   ) {
     Row(
@@ -634,7 +633,7 @@ private fun CommentItemCard(
           .minimumInteractiveComponentSize()
           .size(34.dp)
           .clip(CircleShape)
-          .background(CoralPastelContainer, CircleShape)
+          .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
           .clickable { onAuthorClick() },
       ) {
         Text(

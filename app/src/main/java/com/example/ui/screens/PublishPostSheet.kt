@@ -88,20 +88,6 @@ import com.example.ui.components.InteractivePinPickerMap
 import com.example.ui.components.SimilarPetsRecommendationSection
 import com.example.ui.components.categoryStyle
 import com.example.ui.viewmodel.SimilarityUiState
-import com.example.ui.theme.CoralDeepInk
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CoralPrimary
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.DeepCharcoalInk
-import com.example.ui.theme.EspressoInk
-import com.example.ui.theme.HoneyDeepInk
-import com.example.ui.theme.HoneyPastelContainer
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.SoftOatContainer
-import com.example.ui.theme.WarmBlushSurface
-import com.example.ui.theme.WarmTaupe
 import com.example.util.GeoPointData
 import com.example.util.LocationHelper
 import com.example.util.MediaHelper
@@ -379,7 +365,7 @@ fun PublishPostSheet(
   }
 
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = Modifier
       .fillMaxSize()
       .imePadding(),
@@ -404,7 +390,7 @@ fun PublishPostSheet(
           Icon(
             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
             contentDescription = "Volver al mapa",
-            tint = DeepCharcoalInk,
+            tint = MaterialTheme.colorScheme.onSurface,
           )
         }
         Spacer(modifier = Modifier.width(6.dp))
@@ -412,7 +398,7 @@ fun PublishPostSheet(
           Text(
             text = if (isEditMode) "Editar publicación" else "Nueva publicación",
             style = MaterialTheme.typography.titleLarge,
-            color = DeepCharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
             text = if (isEditMode) {
@@ -421,7 +407,7 @@ fun PublishPostSheet(
               "Comparte una alerta en el mapa comunitario"
             },
             style = MaterialTheme.typography.bodySmall,
-            color = WarmTaupe,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
@@ -438,7 +424,7 @@ fun PublishPostSheet(
           Text(
             text = "¿Qué deseas reportar?",
             style = MaterialTheme.typography.titleMedium,
-            color = DeepCharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
           )
           Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -448,11 +434,11 @@ fun PublishPostSheet(
               val style = categoryStyle(cat)
               val selected = category == cat
               Surface(
-                color = if (selected) style.containerColor else Color.White,
+                color = if (selected) style.containerColor else MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(18.dp),
                 border = BorderStroke(
                   width = if (selected) 2.dp else 1.dp,
-                  color = if (selected) style.contentColor else SoftClayOutline,
+                  color = if (selected) style.contentColor else MaterialTheme.colorScheme.outlineVariant,
                 ),
                 modifier = Modifier
                   .weight(1f)
@@ -490,7 +476,7 @@ fun PublishPostSheet(
           Text(
             text = "Animal",
             style = MaterialTheme.typography.titleMedium,
-            color = DeepCharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
           )
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -510,12 +496,12 @@ fun PublishPostSheet(
                   )
                 },
                 colors = FilterChipDefaults.filterChipColors(
-                  containerColor = Color.White,
-                  labelColor = EspressoInk,
-                  iconColor = EspressoInk,
-                  selectedContainerColor = CoralPastelContainer,
-                  selectedLabelColor = CoralDeepInk,
-                  selectedLeadingIconColor = CoralDeepInk,
+                  containerColor = MaterialTheme.colorScheme.surface,
+                  labelColor = MaterialTheme.colorScheme.onSurface,
+                  iconColor = MaterialTheme.colorScheme.onSurface,
+                  selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                  selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                  selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
               )
             }
@@ -527,7 +513,7 @@ fun PublishPostSheet(
             Text(
               text = "Estado del reporte",
               style = MaterialTheme.typography.titleMedium,
-              color = DeepCharcoalInk,
+              color = MaterialTheme.colorScheme.onSurface,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               FilterChip(
@@ -535,10 +521,10 @@ fun PublishPostSheet(
                 onClick = { status = "active" },
                 label = { Text("Activo") },
                 colors = FilterChipDefaults.filterChipColors(
-                  containerColor = Color.White,
-                  labelColor = EspressoInk,
-                  selectedContainerColor = CoralPastelContainer,
-                  selectedLabelColor = CoralDeepInk,
+                  containerColor = MaterialTheme.colorScheme.surface,
+                  labelColor = MaterialTheme.colorScheme.onSurface,
+                  selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                  selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
                 modifier = Modifier.testTag("edit_post_status_active"),
               )
@@ -547,10 +533,10 @@ fun PublishPostSheet(
                 onClick = { status = "resolved" },
                 label = { Text("Resuelto") },
                 colors = FilterChipDefaults.filterChipColors(
-                  containerColor = Color.White,
-                  labelColor = EspressoInk,
-                  selectedContainerColor = MintPastelContainer,
-                  selectedLabelColor = MintDeepInk,
+                  containerColor = MaterialTheme.colorScheme.surface,
+                  labelColor = MaterialTheme.colorScheme.onSurface,
+                  selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                  selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
                 modifier = Modifier.testTag("edit_post_status_resolved"),
               )
@@ -560,9 +546,9 @@ fun PublishPostSheet(
 
         // 3. Location Card (GPS + Manual Pin Mover)
         Surface(
-          color = WarmBlushSurface,
+          color = MaterialTheme.colorScheme.surfaceVariant,
           shape = RoundedCornerShape(22.dp),
-          border = BorderStroke(1.dp, SoftClayOutline),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Column(
@@ -575,7 +561,11 @@ fun PublishPostSheet(
               modifier = Modifier.fillMaxWidth(),
             ) {
               Surface(
-                color = if (isManualLocation) HoneyPastelContainer else MintPastelContainer,
+                color = if (isManualLocation) {
+                  MaterialTheme.colorScheme.tertiaryContainer
+                } else {
+                  MaterialTheme.colorScheme.secondaryContainer
+                },
                 shape = RoundedCornerShape(50),
               ) {
                 Row(
@@ -585,14 +575,22 @@ fun PublishPostSheet(
                   Icon(
                     imageVector = if (isManualLocation) Icons.Rounded.EditLocationAlt else Icons.Rounded.GpsFixed,
                     contentDescription = null,
-                    tint = if (isManualLocation) HoneyDeepInk else MintDeepInk,
+                    tint = if (isManualLocation) {
+                      MaterialTheme.colorScheme.onTertiaryContainer
+                    } else {
+                      MaterialTheme.colorScheme.onSecondaryContainer
+                    },
                     modifier = Modifier.size(14.dp),
                   )
                   Spacer(modifier = Modifier.width(5.dp))
                   Text(
                     text = if (isManualLocation) "Ubicación movida manualmente" else "Ubicación obtenida por GPS",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = if (isManualLocation) HoneyDeepInk else MintDeepInk,
+                    color = if (isManualLocation) {
+                      MaterialTheme.colorScheme.onTertiaryContainer
+                    } else {
+                      MaterialTheme.colorScheme.onSecondaryContainer
+                    },
                   )
                 }
               }
@@ -603,7 +601,7 @@ fun PublishPostSheet(
                 String.format(Locale.US, "%.4f, %.4f", pinLat, pinLng)
               },
               style = MaterialTheme.typography.titleSmall,
-              color = EspressoInk,
+              color = MaterialTheme.colorScheme.onSurface,
               maxLines = 2,
               overflow = TextOverflow.Ellipsis,
             )
@@ -623,7 +621,7 @@ fun PublishPostSheet(
                   }
                 },
                 shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = EspressoInk),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                 modifier = Modifier.weight(1f),
               ) {
                 Icon(
@@ -640,7 +638,7 @@ fun PublishPostSheet(
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                   containerColor = MaterialTheme.colorScheme.secondary,
-                  contentColor = Color.White,
+                  contentColor = MaterialTheme.colorScheme.onSecondary,
                 ),
                 modifier = Modifier
                   .weight(1.3f)
@@ -675,15 +673,15 @@ fun PublishPostSheet(
           singleLine = true,
           shape = RoundedCornerShape(16.dp),
           colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White,
-            focusedTextColor = EspressoInk,
-            unfocusedTextColor = EspressoInk,
-            focusedLabelColor = CoralPrimary,
-            unfocusedLabelColor = WarmTaupe,
-            focusedPlaceholderColor = WarmTaupe,
-            unfocusedPlaceholderColor = WarmTaupe,
-            cursorColor = CoralPrimary,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+            focusedLabelColor = MaterialTheme.colorScheme.primary,
+            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            cursorColor = MaterialTheme.colorScheme.primary,
           ),
           modifier = Modifier
             .fillMaxWidth()
@@ -699,15 +697,15 @@ fun PublishPostSheet(
           maxLines = 6,
           shape = RoundedCornerShape(16.dp),
           colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White,
-            focusedTextColor = EspressoInk,
-            unfocusedTextColor = EspressoInk,
-            focusedLabelColor = CoralPrimary,
-            unfocusedLabelColor = WarmTaupe,
-            focusedPlaceholderColor = WarmTaupe,
-            unfocusedPlaceholderColor = WarmTaupe,
-            cursorColor = CoralPrimary,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+            focusedLabelColor = MaterialTheme.colorScheme.primary,
+            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            cursorColor = MaterialTheme.colorScheme.primary,
           ),
           modifier = Modifier
             .fillMaxWidth()
@@ -719,14 +717,14 @@ fun PublishPostSheet(
           Text(
             text = "Foto o video corto (opcional)",
             style = MaterialTheme.typography.titleMedium,
-            color = DeepCharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
           )
 
           if (media == null && !keepExistingMedia) {
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(20.dp),
-              border = BorderStroke(1.5.dp, SoftClayOutline),
+              border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier
                 .fillMaxWidth()
                 .clickable(enabled = !isProcessingMedia && !isModeratingMedia && !isRotatingMedia) {
@@ -747,7 +745,7 @@ fun PublishPostSheet(
                     horizontalArrangement = Arrangement.Center,
                   ) {
                     CircularProgressIndicator(
-                      color = CoralPrimary,
+                      color = MaterialTheme.colorScheme.primary,
                       modifier = Modifier.size(22.dp),
                       strokeWidth = 2.dp,
                     )
@@ -758,7 +756,7 @@ fun PublishPostSheet(
                       } else {
                         "Procesando archivo..."
                       },
-                      color = EspressoInk,
+                      color = MaterialTheme.colorScheme.onSurface,
                     )
                   }
                   Spacer(modifier = Modifier.height(4.dp))
@@ -771,7 +769,7 @@ fun PublishPostSheet(
                     },
                     modifier = Modifier.testTag("cancel_post_media_moderation_button"),
                   ) {
-                    Text("Cancelar", color = CoralDeepInk)
+                    Text("Cancelar", color = MaterialTheme.colorScheme.primary)
                   }
                 } else {
                   Row(
@@ -781,14 +779,14 @@ fun PublishPostSheet(
                     Icon(
                       imageVector = Icons.Rounded.AddPhotoAlternate,
                       contentDescription = null,
-                      tint = CoralPrimary,
+                      tint = MaterialTheme.colorScheme.primary,
                       modifier = Modifier.size(24.dp),
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                       text = "Adjuntar foto o video corto",
                       style = MaterialTheme.typography.labelLarge,
-                      color = CoralPrimary,
+                      color = MaterialTheme.colorScheme.primary,
                     )
                   }
                 }
@@ -809,7 +807,7 @@ fun PublishPostSheet(
                   .fillMaxWidth()
                   .height(200.dp)
                   .clip(RoundedCornerShape(20.dp))
-                  .background(WarmBlushSurface),
+                  .background(MaterialTheme.colorScheme.surfaceVariant),
               ) {
                 if (previewBmp != null) {
                   Image(
@@ -1020,7 +1018,7 @@ fun PublishPostSheet(
                 Icon(
                   imageVector = Icons.Rounded.VerifiedUser,
                   contentDescription = null,
-                  tint = MintDeepInk,
+                  tint = MaterialTheme.colorScheme.secondary,
                   modifier = Modifier.size(15.dp),
                 )
                 Spacer(modifier = Modifier.width(5.dp))
@@ -1028,7 +1026,7 @@ fun PublishPostSheet(
               Text(
                 text = mediaNote!!,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (media != null) MintDeepInk else HoneyDeepInk,
+                color = if (media != null) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.tertiary,
               )
             }
           }
@@ -1073,9 +1071,9 @@ fun PublishPostSheet(
 
       // Bottom Submit Action
       Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, SoftClayOutline),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Button(
@@ -1132,10 +1130,10 @@ fun PublishPostSheet(
           enabled = !isPublishing && !isProcessingMedia && !isModeratingMedia && !isRotatingMedia,
           shape = RoundedCornerShape(50),
           colors = ButtonDefaults.buttonColors(
-            containerColor = CoralPrimary,
-            contentColor = Color.White,
-            disabledContainerColor = SoftOatContainer,
-            disabledContentColor = WarmTaupe,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
           ),
           modifier = Modifier
             .fillMaxWidth()
@@ -1146,7 +1144,7 @@ fun PublishPostSheet(
           if (isPublishing) {
             CircularProgressIndicator(
               modifier = Modifier.size(22.dp),
-              color = Color.White,
+              color = MaterialTheme.colorScheme.onPrimary,
               strokeWidth = 2.5.dp,
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -1195,7 +1193,7 @@ internal fun ManualLocationPickerScreen(
 
     // Top bar
     Surface(
-      color = Color.White.copy(alpha = 0.94f),
+      color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
       shape = RoundedCornerShape(24.dp),
       shadowElevation = 6.dp,
       modifier = Modifier
@@ -1212,13 +1210,13 @@ internal fun ManualLocationPickerScreen(
           Icon(
             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
             contentDescription = "Volver",
-            tint = DeepCharcoalInk,
+            tint = MaterialTheme.colorScheme.onSurface,
           )
         }
         Text(
           text = "Mueve el mapa para ubicar el pin",
           style = MaterialTheme.typography.titleSmall,
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.weight(1f),
         )
         TextButton(onClick = onUseGps) {
@@ -1235,7 +1233,7 @@ internal fun ManualLocationPickerScreen(
 
     // Bottom confirm card
     Surface(
-      color = CreamCanvas,
+      color = MaterialTheme.colorScheme.background,
       shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
       shadowElevation = 12.dp,
       modifier = Modifier
@@ -1251,14 +1249,14 @@ internal fun ManualLocationPickerScreen(
         Text(
           text = "Ubicación seleccionada",
           style = MaterialTheme.typography.labelMedium,
-          color = WarmTaupe,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
           text = locationLabel.ifBlank {
             String.format(Locale.US, "%.4f, %.4f", latitude, longitude)
           },
           style = MaterialTheme.typography.titleMedium,
-          color = DeepCharcoalInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         Button(
           onClick = onConfirm,

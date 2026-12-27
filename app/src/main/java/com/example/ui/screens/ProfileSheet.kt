@@ -27,7 +27,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -57,6 +60,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,18 +74,11 @@ import com.example.data.model.UserProfile
 import com.example.ui.components.CategoryPill
 import com.example.ui.components.PostMediaThumbnail
 import com.example.ui.components.formatRelativeTime
-import com.example.ui.theme.CoralDeepInk
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CoralPrimary
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.EspressoInk
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmBlushSurface
-import com.example.ui.theme.WarmTaupe
 import com.example.ui.components.ExpirationCountdownBadge
 import com.example.util.CompanionPet
 import com.example.util.ExpirationState
 import com.example.util.PostExpirationPolicy
+import com.example.util.ThemeMode
 import kotlin.math.roundToInt
 
 @Composable
@@ -101,6 +98,8 @@ fun ProfileSheet(
   onOpenTerms: (() -> Unit)? = null,
   selectedCompanion: CompanionPet = CompanionPet.CAT,
   onSelectCompanion: (CompanionPet) -> Unit = {},
+  selectedThemeMode: ThemeMode = ThemeMode.SYSTEM,
+  onSelectThemeMode: (ThemeMode) -> Unit = {},
 ) {
   BackHandler { onDismiss() }
 
@@ -116,7 +115,7 @@ fun ProfileSheet(
   }
 
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = Modifier.fillMaxSize(),
   ) {
     Column(
@@ -154,9 +153,9 @@ fun ProfileSheet(
       ) {
         item {
           Surface(
-            color = WarmBlushSurface,
+            color = MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, SoftClayOutline),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(
@@ -178,12 +177,12 @@ fun ProfileSheet(
                   contentAlignment = Alignment.Center,
                   modifier = Modifier
                     .size(72.dp)
-                    .background(CoralPastelContainer, CircleShape),
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 ) {
                   Icon(
                     imageVector = Icons.Rounded.Pets,
                     contentDescription = null,
-                    tint = CoralDeepInk,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(34.dp),
                   )
                 }
@@ -204,13 +203,13 @@ fun ProfileSheet(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                  focusedContainerColor = Color.White,
-                  unfocusedContainerColor = Color.White,
-                  focusedTextColor = EspressoInk,
-                  unfocusedTextColor = EspressoInk,
-                  focusedLabelColor = CoralPrimary,
-                  unfocusedLabelColor = WarmTaupe,
-                  cursorColor = CoralPrimary,
+                  focusedContainerColor = MaterialTheme.colorScheme.surface,
+                  unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                  focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                  unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                  focusedLabelColor = MaterialTheme.colorScheme.primary,
+                  unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                  cursorColor = MaterialTheme.colorScheme.primary,
                 ),
                 modifier = Modifier.fillMaxWidth(),
               )
@@ -222,13 +221,13 @@ fun ProfileSheet(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                  focusedContainerColor = Color.White,
-                  unfocusedContainerColor = Color.White,
-                  focusedTextColor = EspressoInk,
-                  unfocusedTextColor = EspressoInk,
-                  focusedLabelColor = CoralPrimary,
-                  unfocusedLabelColor = WarmTaupe,
-                  cursorColor = CoralPrimary,
+                  focusedContainerColor = MaterialTheme.colorScheme.surface,
+                  unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                  focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                  unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                  focusedLabelColor = MaterialTheme.colorScheme.primary,
+                  unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                  cursorColor = MaterialTheme.colorScheme.primary,
                 ),
                 modifier = Modifier.fillMaxWidth(),
               )
@@ -246,6 +245,13 @@ fun ProfileSheet(
         }
 
         item {
+          ThemeModeSelectorCard(
+            selectedThemeMode = selectedThemeMode,
+            onSelectThemeMode = onSelectThemeMode,
+          )
+        }
+
+        item {
           CompanionPetSelectorCard(
             selectedCompanion = selectedCompanion,
             onSelectCompanion = onSelectCompanion,
@@ -256,9 +262,9 @@ fun ProfileSheet(
         if (onOpenMessages != null) {
           item {
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(20.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onOpenMessages() }
@@ -272,12 +278,12 @@ fun ProfileSheet(
                   contentAlignment = Alignment.Center,
                   modifier = Modifier
                     .size(40.dp)
-                    .background(CoralPastelContainer, CircleShape),
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 ) {
                   Icon(
                     imageVector = Icons.Rounded.MailOutline,
                     contentDescription = null,
-                    tint = CoralDeepInk,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(20.dp),
                   )
                 }
@@ -306,9 +312,9 @@ fun ProfileSheet(
         if (onOpenBlockedUsers != null) {
           item {
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(20.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onOpenBlockedUsers() }
@@ -322,7 +328,7 @@ fun ProfileSheet(
                   contentAlignment = Alignment.Center,
                   modifier = Modifier
                     .size(40.dp)
-                    .background(WarmBlushSurface, CircleShape),
+                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
                 ) {
                   Icon(
                     imageVector = Icons.Outlined.Block,
@@ -351,9 +357,9 @@ fun ProfileSheet(
         if (onOpenTerms != null) {
           item {
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(20.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onOpenTerms() }
@@ -367,12 +373,12 @@ fun ProfileSheet(
                   contentAlignment = Alignment.Center,
                   modifier = Modifier
                     .size(40.dp)
-                    .background(WarmBlushSurface, CircleShape),
+                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
                 ) {
                   Icon(
                     imageVector = Icons.Rounded.Gavel,
                     contentDescription = null,
-                    tint = CoralDeepInk,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(20.dp),
                   )
                 }
@@ -403,9 +409,9 @@ fun ProfileSheet(
         if (myPosts.isEmpty()) {
           item {
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(18.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier.fillMaxWidth(),
             ) {
               Text(
@@ -419,9 +425,9 @@ fun ProfileSheet(
         } else {
           items(myPosts, key = { it.id }) { post ->
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(18.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onSelectPost(post) },
@@ -497,6 +503,101 @@ fun ProfileSheet(
 }
 
 @Composable
+private fun ThemeModeSelectorCard(
+  selectedThemeMode: ThemeMode,
+  onSelectThemeMode: (ThemeMode) -> Unit,
+) {
+  Surface(
+    color = MaterialTheme.colorScheme.surface,
+    shape = RoundedCornerShape(20.dp),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    modifier = Modifier
+      .fillMaxWidth()
+      .testTag("theme_mode_selector_card"),
+  ) {
+    Column(
+      modifier = Modifier.padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+          text = stringResource(R.string.profile_appearance_title),
+          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+          text = stringResource(R.string.profile_appearance_subtitle),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        ThemeMode.entries.forEach { mode ->
+          val selected = mode == selectedThemeMode
+          val icon = when (mode) {
+            ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+            ThemeMode.LIGHT -> Icons.Rounded.LightMode
+            ThemeMode.DARK -> Icons.Rounded.DarkMode
+          }
+          val label = when (mode) {
+            ThemeMode.SYSTEM -> stringResource(R.string.theme_mode_system)
+            ThemeMode.LIGHT -> stringResource(R.string.theme_mode_light)
+            ThemeMode.DARK -> stringResource(R.string.theme_mode_dark)
+          }
+          Surface(
+            color = if (selected) {
+              MaterialTheme.colorScheme.primaryContainer
+            } else {
+              MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+            },
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(
+              width = if (selected) 1.5.dp else 1.dp,
+              color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+            ),
+            modifier = Modifier
+              .weight(1f)
+              .minimumInteractiveComponentSize()
+              .clip(RoundedCornerShape(16.dp))
+              .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = { onSelectThemeMode(mode) },
+              )
+              .testTag("theme_mode_option_${mode.key}"),
+          ) {
+            Column(
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+              modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+            ) {
+              Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+              )
+              Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                  fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                ),
+                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
 private fun CompanionPetSelectorCard(
   selectedCompanion: CompanionPet,
   onSelectCompanion: (CompanionPet) -> Unit,
@@ -505,9 +606,9 @@ private fun CompanionPetSelectorCard(
   val dogSheet = ImageBitmap.imageResource(id = R.drawable.dog_companion_sheet)
 
   Surface(
-    color = Color.White,
+    color = MaterialTheme.colorScheme.surface,
     shape = RoundedCornerShape(20.dp),
-    border = BorderStroke(1.dp, SoftClayOutline),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = Modifier
       .fillMaxWidth()
       .testTag("companion_selector_card"),
@@ -520,7 +621,7 @@ private fun CompanionPetSelectorCard(
         Text(
           text = "Mascota compañera",
           style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-          color = EspressoInk,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
           text = "Elige quién te acompaña caminando sobre la barra inferior",
@@ -536,11 +637,15 @@ private fun CompanionPetSelectorCard(
         CompanionPet.entries.forEach { pet ->
           val selected = pet == selectedCompanion
           Surface(
-            color = if (selected) CoralPastelContainer else WarmBlushSurface.copy(alpha = 0.55f),
+            color = if (selected) {
+              MaterialTheme.colorScheme.primaryContainer
+            } else {
+              MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+            },
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(
               width = if (selected) 1.5.dp else 1.dp,
-              color = if (selected) CoralPrimary else SoftClayOutline,
+              color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
             ),
             modifier = Modifier
               .weight(1f)
@@ -605,7 +710,7 @@ private fun CompanionPetSelectorCard(
                     Icon(
                       imageVector = Icons.Rounded.VisibilityOff,
                       contentDescription = null,
-                      tint = if (selected) CoralDeepInk else WarmTaupe,
+                      tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                       modifier = Modifier.size(20.dp),
                     )
                   }
@@ -617,7 +722,7 @@ private fun CompanionPetSelectorCard(
                 style = MaterialTheme.typography.labelMedium.copy(
                   fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 ),
-                color = if (selected) CoralDeepInk else EspressoInk,
+                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
               )
             }

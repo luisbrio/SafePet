@@ -27,12 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.CoralDeepInk
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CoralPrimary
-import com.example.ui.theme.EspressoInk
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmBlushSurface
 import com.example.util.PostExpirationPolicy
 
 @Composable
@@ -45,9 +39,9 @@ fun ExpirationWarningBanner(
   val countdown = PostExpirationPolicy.formatCountdownLabel(daysRemaining)
   val itemNoun = if (isAdoption) "publicación de adopción" else "publicación"
   Surface(
-    color = CoralPastelContainer,
+    color = MaterialTheme.colorScheme.primaryContainer,
     shape = RoundedCornerShape(18.dp),
-    border = BorderStroke(1.dp, CoralPrimary.copy(alpha = 0.45f)),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
     modifier = modifier
       .fillMaxWidth()
       .testTag(if (isAdoption) "adoption_expiry_banner" else "post_expiry_banner"),
@@ -60,26 +54,26 @@ fun ExpirationWarningBanner(
         Icon(
           imageVector = Icons.Rounded.Schedule,
           contentDescription = null,
-          tint = CoralDeepInk,
+          tint = MaterialTheme.colorScheme.onPrimaryContainer,
           modifier = Modifier.size(18.dp),
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
           text = countdown,
           style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-          color = CoralDeepInk,
+          color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
       }
       Text(
         text = "Sin actividad, esta $itemNoun se cerrará y se eliminarán sus archivos para liberar espacio. Puedes extenderla ${PostExpirationPolicy.EXTENSION_DAYS} días más.",
         style = MaterialTheme.typography.bodySmall,
-        color = EspressoInk,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
       )
       Button(
         onClick = onExtend,
         shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
-          containerColor = CoralPrimary,
+          containerColor = MaterialTheme.colorScheme.primary,
           contentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         modifier = Modifier
@@ -108,7 +102,7 @@ fun ExpirationCountdownBadge(
   modifier: Modifier = Modifier,
 ) {
   Surface(
-    color = CoralPastelContainer,
+    color = MaterialTheme.colorScheme.primaryContainer,
     shape = RoundedCornerShape(50),
     modifier = modifier.testTag("expiring_soon_badge"),
   ) {
@@ -119,14 +113,14 @@ fun ExpirationCountdownBadge(
       Icon(
         imageVector = Icons.Rounded.Schedule,
         contentDescription = null,
-        tint = CoralDeepInk,
+        tint = MaterialTheme.colorScheme.onPrimaryContainer,
         modifier = Modifier.size(12.dp),
       )
       Spacer(modifier = Modifier.width(4.dp))
       Text(
         text = PostExpirationPolicy.formatCountdownLabel(daysRemaining),
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-        color = CoralDeepInk,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
         maxLines = 1,
       )
     }
@@ -138,9 +132,9 @@ fun PurgedMediaNotice(
   modifier: Modifier = Modifier,
 ) {
   Surface(
-    color = WarmBlushSurface,
+    color = MaterialTheme.colorScheme.surfaceVariant,
     shape = RoundedCornerShape(18.dp),
-    border = BorderStroke(1.dp, SoftClayOutline),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = modifier
       .fillMaxWidth()
       .testTag("purged_media_notice"),

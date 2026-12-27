@@ -425,6 +425,7 @@ class AdoptionRepository(
         adoptionRef,
         mapOf(
           "commentCount" to FieldValue.increment(1L),
+          "lastCommentId" to commentRef.id,
           "updatedAt" to FieldValue.serverTimestamp(),
         ),
       )

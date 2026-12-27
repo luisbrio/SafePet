@@ -85,22 +85,11 @@ import com.example.data.model.AdoptionPost
 import com.example.data.model.PetAgeGroup
 import com.example.data.model.PetSex
 import com.example.data.model.PetSize
-import com.example.ui.theme.CoralDeepInk
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.DeepCharcoalInk
-import com.example.ui.theme.EspressoInk
-import com.example.ui.theme.HoneyDeepInk
-import com.example.ui.theme.HoneyPastelContainer
+import com.example.ui.theme.DarkLavenderContainer
+import com.example.ui.theme.DarkLavenderInk
 import com.example.ui.theme.LavenderDeepInk
 import com.example.ui.theme.LavenderPastel
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
-import com.example.ui.theme.MintSecondary
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.SoftOatContainer
-import com.example.ui.theme.WarmBlushSurface
-import com.example.ui.theme.WarmTaupe
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.util.GeoPointData
 import com.example.util.LocationHelper
 import com.example.util.MediaHelper
@@ -160,6 +149,7 @@ fun PublishAdoptionSheet(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val isEditMode = editingAdoption != null
+  val isDark = LocalIsDarkTheme.current
 
   var showManualMapPicker by remember { mutableStateOf(false) }
 
@@ -329,7 +319,7 @@ fun PublishAdoptionSheet(
   }
 
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = Modifier
       .fillMaxSize()
       .imePadding(),
@@ -354,7 +344,7 @@ fun PublishAdoptionSheet(
           Icon(
             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
             contentDescription = "Volver a adopciones",
-            tint = DeepCharcoalInk,
+            tint = MaterialTheme.colorScheme.onSurface,
           )
         }
         Spacer(modifier = Modifier.width(6.dp))
@@ -362,7 +352,7 @@ fun PublishAdoptionSheet(
           Text(
             text = if (isEditMode) "Editar adopción" else "Dar en adopción",
             style = MaterialTheme.typography.titleLarge,
-            color = DeepCharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
             text = if (isEditMode) {
@@ -371,7 +361,7 @@ fun PublishAdoptionSheet(
               "Sube una foto y ayuda a encontrarle un hogar responsable"
             },
             style = MaterialTheme.typography.bodySmall,
-            color = WarmTaupe,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
@@ -388,14 +378,14 @@ fun PublishAdoptionSheet(
           Text(
             text = "Foto principal (obligatoria)",
             style = MaterialTheme.typography.titleMedium,
-            color = DeepCharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
           )
           val activePreviewBmp = pickedImage?.previewBitmap ?: existingPhotoBitmap
           if (pickedImage == null && !keepExistingPhoto) {
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(22.dp),
-              border = BorderStroke(1.5.dp, SoftClayOutline),
+              border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier
                 .fillMaxWidth()
                 .height(176.dp)
@@ -413,7 +403,7 @@ fun PublishAdoptionSheet(
               ) {
                 if (isProcessingPhoto || isModeratingPhoto) {
                   CircularProgressIndicator(
-                    color = MintSecondary,
+                    color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(28.dp),
                   )
                   Spacer(modifier = Modifier.height(8.dp))
@@ -424,7 +414,7 @@ fun PublishAdoptionSheet(
                       "Optimizando fotografía..."
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = EspressoInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                   )
                   Spacer(modifier = Modifier.height(6.dp))
                   TextButton(
@@ -438,7 +428,7 @@ fun PublishAdoptionSheet(
                   ) {
                     Text(
                       text = "Cancelar",
-                      color = CoralDeepInk,
+                      color = MaterialTheme.colorScheme.primary,
                       style = MaterialTheme.typography.labelLarge,
                     )
                   }
@@ -446,19 +436,19 @@ fun PublishAdoptionSheet(
                   Icon(
                     imageVector = Icons.Rounded.AddPhotoAlternate,
                     contentDescription = null,
-                    tint = MintSecondary,
+                    tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(36.dp),
                   )
                   Spacer(modifier = Modifier.height(8.dp))
                   Text(
                     text = "Elegir foto de la galería",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MintSecondary,
+                    color = MaterialTheme.colorScheme.secondary,
                   )
                   Text(
                     text = "La IA verificará que sea apropiada y de una mascota",
                     style = MaterialTheme.typography.bodySmall,
-                    color = WarmTaupe,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 }
               }
@@ -470,7 +460,7 @@ fun PublishAdoptionSheet(
                   .fillMaxWidth()
                   .aspectRatio(1.25f)
                   .clip(RoundedCornerShape(22.dp))
-                  .background(WarmBlushSurface),
+                  .background(MaterialTheme.colorScheme.surfaceVariant),
               ) {
                 if (activePreviewBmp != null) {
                   Image(
@@ -652,14 +642,14 @@ fun PublishAdoptionSheet(
               Icon(
                 imageVector = Icons.Rounded.VerifiedUser,
                 contentDescription = null,
-                tint = MintDeepInk,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(15.dp),
               )
               Spacer(modifier = Modifier.width(5.dp))
               Text(
                 text = "Foto optimizada (WebP, máx. 720 px) y verificada por IA.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MintDeepInk,
+                color = MaterialTheme.colorScheme.secondary,
               )
             }
           }
@@ -674,15 +664,15 @@ fun PublishAdoptionSheet(
           singleLine = true,
           shape = RoundedCornerShape(16.dp),
           colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White,
-            focusedTextColor = EspressoInk,
-            unfocusedTextColor = EspressoInk,
-            focusedLabelColor = MintSecondary,
-            unfocusedLabelColor = WarmTaupe,
-            focusedPlaceholderColor = WarmTaupe,
-            unfocusedPlaceholderColor = WarmTaupe,
-            cursorColor = MintSecondary,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+            focusedLabelColor = MaterialTheme.colorScheme.secondary,
+            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            cursorColor = MaterialTheme.colorScheme.secondary,
           ),
           modifier = Modifier
             .fillMaxWidth()
@@ -697,15 +687,15 @@ fun PublishAdoptionSheet(
           singleLine = true,
           shape = RoundedCornerShape(16.dp),
           colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White,
-            focusedTextColor = EspressoInk,
-            unfocusedTextColor = EspressoInk,
-            focusedLabelColor = MintSecondary,
-            unfocusedLabelColor = WarmTaupe,
-            focusedPlaceholderColor = WarmTaupe,
-            unfocusedPlaceholderColor = WarmTaupe,
-            cursorColor = MintSecondary,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+            focusedLabelColor = MaterialTheme.colorScheme.secondary,
+            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            cursorColor = MaterialTheme.colorScheme.secondary,
           ),
           modifier = Modifier
             .fillMaxWidth()
@@ -719,8 +709,8 @@ fun PublishAdoptionSheet(
           selected = animalType,
           labelOf = { it.labelEs },
           onSelect = { animalType = it },
-          chipColor = MintPastelContainer,
-          chipInk = MintDeepInk,
+          chipColor = MaterialTheme.colorScheme.secondaryContainer,
+          chipInk = MaterialTheme.colorScheme.onSecondaryContainer,
         )
 
         // 4. Sex
@@ -730,8 +720,8 @@ fun PublishAdoptionSheet(
           selected = sex,
           labelOf = { it.labelEs },
           onSelect = { sex = it },
-          chipColor = CoralPastelContainer,
-          chipInk = CoralDeepInk,
+          chipColor = MaterialTheme.colorScheme.primaryContainer,
+          chipInk = MaterialTheme.colorScheme.onPrimaryContainer,
         )
 
         // 5. Age & Size
@@ -741,8 +731,8 @@ fun PublishAdoptionSheet(
           selected = ageGroup,
           labelOf = { it.labelEs },
           onSelect = { ageGroup = it },
-          chipColor = MintPastelContainer,
-          chipInk = MintDeepInk,
+          chipColor = MaterialTheme.colorScheme.secondaryContainer,
+          chipInk = MaterialTheme.colorScheme.onSecondaryContainer,
         )
 
         SelectorChipSection(
@@ -751,8 +741,8 @@ fun PublishAdoptionSheet(
           selected = size,
           labelOf = { it.labelEs },
           onSelect = { size = it },
-          chipColor = CoralPastelContainer,
-          chipInk = CoralDeepInk,
+          chipColor = MaterialTheme.colorScheme.primaryContainer,
+          chipInk = MaterialTheme.colorScheme.onPrimaryContainer,
         )
 
         // 6. Health toggles
@@ -760,7 +750,7 @@ fun PublishAdoptionSheet(
           Text(
             text = "Salud y cuidados",
             style = MaterialTheme.typography.titleMedium,
-            color = DeepCharcoalInk,
+            color = MaterialTheme.colorScheme.onSurface,
           )
           Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilterChip(
@@ -773,11 +763,11 @@ fun PublishAdoptionSheet(
                 }
               },
               colors = FilterChipDefaults.filterChipColors(
-                containerColor = Color.White,
-                labelColor = EspressoInk,
-                selectedContainerColor = MintPastelContainer,
-                selectedLabelColor = MintDeepInk,
-                selectedLeadingIconColor = MintDeepInk,
+                containerColor = MaterialTheme.colorScheme.surface,
+                labelColor = MaterialTheme.colorScheme.onSurface,
+                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
               ),
               modifier = Modifier.testTag("adoption_vaccinated_chip"),
             )
@@ -791,11 +781,11 @@ fun PublishAdoptionSheet(
                 }
               },
               colors = FilterChipDefaults.filterChipColors(
-                containerColor = Color.White,
-                labelColor = EspressoInk,
-                selectedContainerColor = MintPastelContainer,
-                selectedLabelColor = MintDeepInk,
-                selectedLeadingIconColor = MintDeepInk,
+                containerColor = MaterialTheme.colorScheme.surface,
+                labelColor = MaterialTheme.colorScheme.onSurface,
+                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
               ),
               modifier = Modifier.testTag("adoption_sterilized_chip"),
             )
@@ -807,7 +797,7 @@ fun PublishAdoptionSheet(
             Text(
               text = "Estado de adopción",
               style = MaterialTheme.typography.titleMedium,
-              color = DeepCharcoalInk,
+              color = MaterialTheme.colorScheme.onSurface,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
               FilterChip(
@@ -815,10 +805,10 @@ fun PublishAdoptionSheet(
                 onClick = { status = "available" },
                 label = { Text("Disponible") },
                 colors = FilterChipDefaults.filterChipColors(
-                  containerColor = Color.White,
-                  labelColor = EspressoInk,
-                  selectedContainerColor = MintPastelContainer,
-                  selectedLabelColor = MintDeepInk,
+                  containerColor = MaterialTheme.colorScheme.surface,
+                  labelColor = MaterialTheme.colorScheme.onSurface,
+                  selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                  selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
                 modifier = Modifier.testTag("edit_adoption_status_available"),
               )
@@ -827,10 +817,10 @@ fun PublishAdoptionSheet(
                 onClick = { status = "adopted" },
                 label = { Text("Adoptado") },
                 colors = FilterChipDefaults.filterChipColors(
-                  containerColor = Color.White,
-                  labelColor = EspressoInk,
-                  selectedContainerColor = LavenderPastel,
-                  selectedLabelColor = LavenderDeepInk,
+                  containerColor = MaterialTheme.colorScheme.surface,
+                  labelColor = MaterialTheme.colorScheme.onSurface,
+                  selectedContainerColor = if (isDark) DarkLavenderContainer else LavenderPastel,
+                  selectedLabelColor = if (isDark) DarkLavenderInk else LavenderDeepInk,
                 ),
                 modifier = Modifier.testTag("edit_adoption_status_adopted"),
               )
@@ -848,15 +838,15 @@ fun PublishAdoptionSheet(
           maxLines = 6,
           shape = RoundedCornerShape(16.dp),
           colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White,
-            focusedTextColor = EspressoInk,
-            unfocusedTextColor = EspressoInk,
-            focusedLabelColor = MintSecondary,
-            unfocusedLabelColor = WarmTaupe,
-            focusedPlaceholderColor = WarmTaupe,
-            unfocusedPlaceholderColor = WarmTaupe,
-            cursorColor = MintSecondary,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+            focusedLabelColor = MaterialTheme.colorScheme.secondary,
+            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            cursorColor = MaterialTheme.colorScheme.secondary,
           ),
           modifier = Modifier
             .fillMaxWidth()
@@ -865,9 +855,9 @@ fun PublishAdoptionSheet(
 
         // 8. Geographic Location Card for proximity sorting
         Surface(
-          color = WarmBlushSurface,
+          color = MaterialTheme.colorScheme.surfaceVariant,
           shape = RoundedCornerShape(22.dp),
-          border = BorderStroke(1.dp, SoftClayOutline),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Column(
@@ -875,7 +865,11 @@ fun PublishAdoptionSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
             Surface(
-              color = if (isManualLocation) HoneyPastelContainer else MintPastelContainer,
+              color = if (isManualLocation) {
+                MaterialTheme.colorScheme.tertiaryContainer
+              } else {
+                MaterialTheme.colorScheme.secondaryContainer
+              },
               shape = RoundedCornerShape(50),
             ) {
               Row(
@@ -885,14 +879,22 @@ fun PublishAdoptionSheet(
                 Icon(
                   imageVector = if (isManualLocation) Icons.Rounded.EditLocationAlt else Icons.Rounded.GpsFixed,
                   contentDescription = null,
-                  tint = if (isManualLocation) HoneyDeepInk else MintDeepInk,
+                  tint = if (isManualLocation) {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                  } else {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                  },
                   modifier = Modifier.size(14.dp),
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
                   text = if (isManualLocation) "Zona ajustada en el mapa" else "Ubicación para ordenar por cercanía",
                   style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                  color = if (isManualLocation) HoneyDeepInk else MintDeepInk,
+                  color = if (isManualLocation) {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                  } else {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                  },
                 )
               }
             }
@@ -902,7 +904,7 @@ fun PublishAdoptionSheet(
                 String.format(Locale.US, "%.4f, %.4f", pinLat, pinLng)
               },
               style = MaterialTheme.typography.titleSmall,
-              color = EspressoInk,
+              color = MaterialTheme.colorScheme.onSurface,
               maxLines = 2,
               overflow = TextOverflow.Ellipsis,
             )
@@ -922,7 +924,7 @@ fun PublishAdoptionSheet(
                   }
                 },
                 shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = EspressoInk),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                 modifier = Modifier.weight(1f),
               ) {
                 Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -935,7 +937,7 @@ fun PublishAdoptionSheet(
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                   containerColor = MaterialTheme.colorScheme.secondary,
-                  contentColor = Color.White,
+                  contentColor = MaterialTheme.colorScheme.onSecondary,
                 ),
                 modifier = Modifier.weight(1.25f),
               ) {
@@ -965,9 +967,9 @@ fun PublishAdoptionSheet(
 
       // Bottom Submit Action
       Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, SoftClayOutline),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Button(
@@ -1026,10 +1028,10 @@ fun PublishAdoptionSheet(
           enabled = !isPublishing && !isProcessingPhoto && !isModeratingPhoto && !isRotatingPhoto,
           shape = RoundedCornerShape(50),
           colors = ButtonDefaults.buttonColors(
-            containerColor = MintSecondary,
-            contentColor = Color.White,
-            disabledContainerColor = SoftOatContainer,
-            disabledContentColor = WarmTaupe,
+            containerColor = MaterialTheme.colorScheme.secondary,
+            contentColor = MaterialTheme.colorScheme.onSecondary,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
           ),
           modifier = Modifier
             .fillMaxWidth()
@@ -1040,7 +1042,7 @@ fun PublishAdoptionSheet(
           if (isPublishing) {
             CircularProgressIndicator(
               modifier = Modifier.size(22.dp),
-              color = Color.White,
+              color = MaterialTheme.colorScheme.onSecondary,
               strokeWidth = 2.5.dp,
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -1078,7 +1080,7 @@ private fun <T> SelectorChipSection(
     Text(
       text = title,
       style = MaterialTheme.typography.titleMedium,
-      color = DeepCharcoalInk,
+      color = MaterialTheme.colorScheme.onSurface,
     )
     FlowRow(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1091,8 +1093,8 @@ private fun <T> SelectorChipSection(
           onClick = { onSelect(option) },
           label = { Text(labelOf(option)) },
           colors = FilterChipDefaults.filterChipColors(
-            containerColor = Color.White,
-            labelColor = EspressoInk,
+            containerColor = MaterialTheme.colorScheme.surface,
+            labelColor = MaterialTheme.colorScheme.onSurface,
             selectedContainerColor = chipColor,
             selectedLabelColor = chipInk,
           ),

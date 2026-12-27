@@ -62,18 +62,6 @@ import com.example.data.model.DirectChat
 import com.example.data.model.DirectMessage
 import com.example.ui.components.UserAvatarImage
 import com.example.ui.components.formatRelativeTime
-import com.example.ui.theme.CoralDeepInk
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CoralPrimary
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.DeepCharcoalInk
-import com.example.ui.theme.EspressoInk
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
-import com.example.ui.theme.RoseDeepInk
-import com.example.ui.theme.RosePastelContainer
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmTaupe
 import com.example.ui.viewmodel.UiState
 
 @Composable
@@ -109,7 +97,7 @@ fun DirectChatThreadScreen(
   }
 
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = Modifier
       .fillMaxSize()
       .imePadding()
@@ -123,7 +111,7 @@ fun DirectChatThreadScreen(
     ) {
       // Top chat header with avatar, text-only indicator, Block & Report actions
       Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
       ) {
@@ -140,7 +128,7 @@ fun DirectChatThreadScreen(
             Icon(
               imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
               contentDescription = "Volver a mensajes",
-              tint = DeepCharcoalInk,
+              tint = MaterialTheme.colorScheme.onSurface,
             )
           }
 
@@ -162,7 +150,7 @@ fun DirectChatThreadScreen(
               Text(
                 text = otherUserName,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = DeepCharcoalInk,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
@@ -170,14 +158,14 @@ fun DirectChatThreadScreen(
                 Icon(
                   imageVector = Icons.Rounded.Lock,
                   contentDescription = null,
-                  tint = MintDeepInk,
+                  tint = MaterialTheme.colorScheme.secondary,
                   modifier = Modifier.size(12.dp),
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                   text = "Chat privado • Solo texto",
                   style = MaterialTheme.typography.labelSmall,
-                  color = WarmTaupe,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
@@ -193,7 +181,7 @@ fun DirectChatThreadScreen(
             Icon(
               imageVector = Icons.Outlined.Block,
               contentDescription = if (isBlockedByMe) "Desbloquear usuario" else "Bloquear usuario",
-              tint = if (isBlockedByMe) CoralPrimary else EspressoInk,
+              tint = if (isBlockedByMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
           }
 
@@ -213,7 +201,7 @@ fun DirectChatThreadScreen(
 
       // Text-only safety notice
       Surface(
-        color = MintPastelContainer,
+        color = MaterialTheme.colorScheme.secondaryContainer,
         modifier = Modifier
           .fillMaxWidth()
           .testTag("direct_chat_text_only_notice"),
@@ -226,14 +214,14 @@ fun DirectChatThreadScreen(
           Icon(
             imageVector = Icons.Rounded.Lock,
             contentDescription = null,
-            tint = MintDeepInk,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.size(13.dp),
           )
           Spacer(modifier = Modifier.width(6.dp))
           Text(
             text = "Chat solo de texto: no se permite enviar imágenes ni videos.",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-            color = MintDeepInk,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
             textAlign = TextAlign.Center,
           )
         }
@@ -276,14 +264,14 @@ fun DirectChatThreadScreen(
                 Text(
                   text = "Conversación privada con $otherUserName",
                   style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                  color = DeepCharcoalInk,
+                  color = MaterialTheme.colorScheme.onSurface,
                   textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                   text = "Pueden coordinar entregas o compartir información de contacto de forma segura. Sólo se admiten mensajes de texto.",
                   style = MaterialTheme.typography.bodyMedium,
-                  color = WarmTaupe,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
                   textAlign = TextAlign.Center,
                 )
               }
@@ -313,7 +301,7 @@ fun DirectChatThreadScreen(
       // Bottom composer: strictly text-only (no image/video attachments), or unblock prompt if blocked
       if (isBlockedByMe) {
         Surface(
-          color = RosePastelContainer,
+          color = MaterialTheme.colorScheme.errorContainer,
           shadowElevation = 6.dp,
           modifier = Modifier
             .fillMaxWidth()
@@ -329,23 +317,23 @@ fun DirectChatThreadScreen(
             Text(
               text = "Bloqueaste a $otherUserName. No podrás enviar ni recibir mensajes en este chat.",
               style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-              color = RoseDeepInk,
+              color = MaterialTheme.colorScheme.onErrorContainer,
               textAlign = TextAlign.Center,
             )
             OutlinedButton(
               onClick = onUnblockUser,
               enabled = !isUpdatingSafety,
               shape = RoundedCornerShape(50),
-              border = BorderStroke(1.dp, RoseDeepInk.copy(alpha = 0.5f)),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.5f)),
               modifier = Modifier.testTag("chat_unblock_user_button"),
             ) {
-              Text("Desbloquear a $otherUserName", color = RoseDeepInk)
+              Text("Desbloquear a $otherUserName", color = MaterialTheme.colorScheme.onErrorContainer)
             }
           }
         }
       } else {
         Surface(
-          color = Color.White,
+          color = MaterialTheme.colorScheme.surface,
           shadowElevation = 8.dp,
           modifier = Modifier
             .fillMaxWidth()
@@ -360,15 +348,15 @@ fun DirectChatThreadScreen(
             OutlinedTextField(
               value = messageText,
               onValueChange = { if (it.length <= 1000) messageText = it },
-              placeholder = { Text("Escribe un mensaje de texto...", color = WarmTaupe) },
+              placeholder = { Text("Escribe un mensaje de texto...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
               maxLines = 4,
               shape = RoundedCornerShape(24.dp),
               colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = CreamCanvas,
-                unfocusedContainerColor = CreamCanvas,
-                focusedTextColor = EspressoInk,
-                unfocusedTextColor = EspressoInk,
-                cursorColor = CoralPrimary,
+                focusedContainerColor = MaterialTheme.colorScheme.background,
+                unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                cursorColor = MaterialTheme.colorScheme.primary,
               ),
               modifier = Modifier
                 .weight(1f)
@@ -376,7 +364,7 @@ fun DirectChatThreadScreen(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Surface(
-              color = if (messageText.isNotBlank()) CoralPrimary else CoralPastelContainer,
+              color = if (messageText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
               shape = CircleShape,
               modifier = Modifier.size(48.dp),
             ) {
@@ -392,14 +380,18 @@ fun DirectChatThreadScreen(
                 if (isSending) {
                   CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     strokeWidth = 2.dp,
                   )
                 } else {
                   Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Send,
                     contentDescription = "Enviar mensaje de texto",
-                    tint = if (messageText.isNotBlank()) Color.White else CoralDeepInk,
+                    tint = if (messageText.isNotBlank()) {
+                      MaterialTheme.colorScheme.onPrimary
+                    } else {
+                      MaterialTheme.colorScheme.onPrimaryContainer
+                    },
                   )
                 }
               }
@@ -427,27 +419,31 @@ private fun DirectChatMessageBubble(
       modifier = Modifier.fillMaxWidth(),
     ) {
       Surface(
-        color = if (isMine) CoralPrimary else Color.White,
+        color = if (isMine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(
           topStart = 20.dp,
           topEnd = 20.dp,
           bottomStart = if (isMine) 20.dp else 6.dp,
           bottomEnd = if (isMine) 6.dp else 20.dp,
         ),
-        border = if (isMine) null else BorderStroke(1.dp, SoftClayOutline),
+        border = if (isMine) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.widthIn(max = 290.dp),
       ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
           Text(
             text = message.text,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (isMine) Color.White else EspressoInk,
+            color = if (isMine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
           )
           Spacer(modifier = Modifier.height(3.dp))
           Text(
             text = formatRelativeTime(message.createdAt),
             style = MaterialTheme.typography.labelSmall,
-            color = if (isMine) Color.White.copy(alpha = 0.84f) else WarmTaupe,
+            color = if (isMine) {
+              MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
+            } else {
+              MaterialTheme.colorScheme.onSurfaceVariant
+            },
           )
         }
       }
@@ -462,7 +458,7 @@ private fun DirectChatMessageBubble(
           Icon(
             imageVector = Icons.Outlined.Flag,
             contentDescription = "Denunciar este mensaje",
-            tint = WarmTaupe,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp),
           )
         }

@@ -68,11 +68,19 @@ import com.example.data.model.AnimalType
 import com.example.data.model.PetPost
 import com.example.data.model.PostCategory
 import com.example.data.model.ReportReason
+import com.example.ui.theme.DarkHoneyTertiary
+import com.example.ui.theme.DarkLavenderContainer
+import com.example.ui.theme.DarkLavenderInk
+import com.example.ui.theme.DarkMintSecondary
+import com.example.ui.theme.DarkRoseAbuse
+import com.example.ui.theme.DarkSkyContainer
+import com.example.ui.theme.DarkSkyInk
 import com.example.ui.theme.HoneyDeepInk
 import com.example.ui.theme.HoneyPastelContainer
 import com.example.ui.theme.HoneyTertiary
 import com.example.ui.theme.LavenderDeepInk
 import com.example.ui.theme.LavenderPastel
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.MintDeepInk
 import com.example.ui.theme.MintPastelContainer
 import com.example.ui.theme.MintSecondary
@@ -96,11 +104,15 @@ data class CategoryVisualStyle(
   val icon: ImageVector,
 )
 
-fun categoryStyle(category: PostCategory, isResolved: Boolean = false): CategoryVisualStyle {
+fun categoryStyle(
+  category: PostCategory,
+  isResolved: Boolean = false,
+  darkTheme: Boolean = false,
+): CategoryVisualStyle {
   if (isResolved) {
     return CategoryVisualStyle(
-      containerColor = LavenderPastel,
-      contentColor = LavenderDeepInk,
+      containerColor = if (darkTheme) DarkLavenderContainer else LavenderPastel,
+      contentColor = if (darkTheme) DarkLavenderInk else LavenderDeepInk,
       pinColorInt = 0xFF8A74B8.toInt(),
       pinStrokeColorInt = 0xFFFFFFFF.toInt(),
       label = "Resuelto",
@@ -109,24 +121,24 @@ fun categoryStyle(category: PostCategory, isResolved: Boolean = false): Category
   }
   return when (category) {
     PostCategory.LOST -> CategoryVisualStyle(
-      containerColor = HoneyPastelContainer,
-      contentColor = HoneyDeepInk,
+      containerColor = if (darkTheme) HoneyDeepInk else HoneyPastelContainer,
+      contentColor = if (darkTheme) HoneyPastelContainer else HoneyDeepInk,
       pinColorInt = 0xFFE3A12B.toInt(),
       pinStrokeColorInt = 0xFFFFFFFF.toInt(),
       label = "Mascota perdida",
       icon = Icons.Rounded.Search,
     )
     PostCategory.FOUND -> CategoryVisualStyle(
-      containerColor = MintPastelContainer,
-      contentColor = MintDeepInk,
+      containerColor = if (darkTheme) MintDeepInk else MintPastelContainer,
+      contentColor = if (darkTheme) MintPastelContainer else MintDeepInk,
       pinColorInt = 0xFF3E9C83.toInt(),
       pinStrokeColorInt = 0xFFFFFFFF.toInt(),
       label = "Mascota encontrada",
       icon = Icons.Rounded.Favorite,
     )
     PostCategory.ABUSE -> CategoryVisualStyle(
-      containerColor = RosePastelContainer,
-      contentColor = RoseDeepInk,
+      containerColor = if (darkTheme) RoseDeepInk else RosePastelContainer,
+      contentColor = if (darkTheme) RosePastelContainer else RoseDeepInk,
       pinColorInt = 0xFFC74A7E.toInt(),
       pinStrokeColorInt = 0xFFFFFFFF.toInt(),
       label = "Maltrato animal",
@@ -141,7 +153,7 @@ fun CategoryPill(
   isResolved: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
-  val style = categoryStyle(category, isResolved)
+  val style = categoryStyle(category, isResolved, darkTheme = LocalIsDarkTheme.current)
   Surface(
     color = style.containerColor,
     shape = RoundedCornerShape(50),
@@ -172,8 +184,11 @@ fun AnimalTypePill(
   animalType: AnimalType,
   modifier: Modifier = Modifier,
 ) {
+  val isDark = LocalIsDarkTheme.current
+  val container = if (isDark) DarkSkyContainer else SkyPastel
+  val content = if (isDark) DarkSkyInk else SkyDeepInk
   Surface(
-    color = SkyPastel,
+    color = container,
     shape = RoundedCornerShape(50),
     modifier = modifier,
   ) {
@@ -184,13 +199,13 @@ fun AnimalTypePill(
       Icon(
         imageVector = Icons.Rounded.Pets,
         contentDescription = null,
-        tint = SkyDeepInk,
+        tint = content,
         modifier = Modifier.size(13.dp),
       )
       Spacer(modifier = Modifier.width(4.dp))
       Text(
         text = animalType.labelEs,
-        color = SkyDeepInk,
+        color = content,
         style = MaterialTheme.typography.labelMedium,
       )
     }
@@ -278,7 +293,7 @@ fun PostMediaThumbnail(
       }
     }
   } else {
-    val style = categoryStyle(post.postCategory, post.isResolved)
+    val style = categoryStyle(post.postCategory, post.isResolved, darkTheme = LocalIsDarkTheme.current)
     Box(
       contentAlignment = Alignment.Center,
       modifier = modifier
@@ -602,11 +617,15 @@ fun ReportPostDialog(
   )
 }
 
-fun categoryMarkerAccentColor(category: PostCategory, isResolved: Boolean): Color {
-  if (isResolved) return LavenderDeepInk
+fun categoryMarkerAccentColor(
+  category: PostCategory,
+  isResolved: Boolean,
+  darkTheme: Boolean = false,
+): Color {
+  if (isResolved) return if (darkTheme) DarkLavenderInk else LavenderDeepInk
   return when (category) {
-    PostCategory.LOST -> HoneyTertiary
-    PostCategory.FOUND -> MintSecondary
-    PostCategory.ABUSE -> RoseAbuse
+    PostCategory.LOST -> if (darkTheme) DarkHoneyTertiary else HoneyTertiary
+    PostCategory.FOUND -> if (darkTheme) DarkMintSecondary else MintSecondary
+    PostCategory.ABUSE -> if (darkTheme) DarkRoseAbuse else RoseAbuse
   }
 }

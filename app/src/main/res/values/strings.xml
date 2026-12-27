@@ -13,4 +13,9 @@
     <string name="action_sign_out">Cerrar sesión</string>
     <string name="cat_companion_content_description">Gatito compañero de SafePet, toca o desliza para acariciar</string>
     <string name="dog_companion_content_description">Perrito compañero de SafePet, toca o desliza para acariciar</string>
+    <string name="profile_appearance_title">Apariencia</string>
+    <string name="profile_appearance_subtitle">Elige entre el tema del dispositivo, claro u oscuro</string>
+    <string name="theme_mode_system">Sistema</string>
+    <string name="theme_mode_light">Claro</string>
+    <string name="theme_mode_dark">Oscuro</string>
 </resources>

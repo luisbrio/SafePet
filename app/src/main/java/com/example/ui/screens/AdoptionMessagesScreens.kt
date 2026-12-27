@@ -69,19 +69,6 @@ import com.example.data.model.AdoptionPost
 import com.example.data.model.DirectChat
 import com.example.ui.components.UserAvatarImage
 import com.example.ui.components.formatRelativeTime
-import com.example.ui.theme.CoralDeepInk
-import com.example.ui.theme.CoralPastelContainer
-import com.example.ui.theme.CoralPrimary
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.DeepCharcoalInk
-import com.example.ui.theme.EspressoInk
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
-import com.example.ui.theme.RoseDeepInk
-import com.example.ui.theme.RosePastelContainer
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmBlushSurface
-import com.example.ui.theme.WarmTaupe
 import com.example.ui.viewmodel.UiState
 
 private enum class InboxFilterMode {
@@ -124,7 +111,7 @@ fun AdoptionChatsInboxScreen(
   val isLoading = chatsState is UiState.Loading && directChatsState is UiState.Loading
 
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = modifier.fillMaxSize(),
   ) {
     Column(
@@ -134,10 +121,10 @@ fun AdoptionChatsInboxScreen(
         .navigationBarsPadding(),
     ) {
       Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(26.dp),
         shadowElevation = 4.dp,
-        border = BorderStroke(1.dp, SoftClayOutline),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
           .padding(horizontal = 16.dp, vertical = 10.dp)
           .fillMaxWidth()
@@ -156,12 +143,12 @@ fun AdoptionChatsInboxScreen(
               Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = "Volver",
-                tint = DeepCharcoalInk,
+                tint = MaterialTheme.colorScheme.onSurface,
               )
             }
           }
           Surface(
-            color = CoralPastelContainer,
+            color = MaterialTheme.colorScheme.primaryContainer,
             shape = CircleShape,
             modifier = Modifier.size(40.dp),
           ) {
@@ -169,7 +156,7 @@ fun AdoptionChatsInboxScreen(
               Icon(
                 imageVector = Icons.Rounded.Lock,
                 contentDescription = null,
-                tint = CoralDeepInk,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(20.dp),
               )
             }
@@ -179,12 +166,12 @@ fun AdoptionChatsInboxScreen(
             Text(
               text = "Mensajes privados",
               style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-              color = DeepCharcoalInk,
+              color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
               text = "Solo texto • Sin imágenes ni videos",
               style = MaterialTheme.typography.labelSmall,
-              color = WarmTaupe,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
           if (onOpenBlockedUsers != null) {
@@ -195,13 +182,13 @@ fun AdoptionChatsInboxScreen(
               Icon(
                 imageVector = Icons.Outlined.Block,
                 contentDescription = null,
-                tint = if (blockedCount > 0) MaterialTheme.colorScheme.error else WarmTaupe,
+                tint = if (blockedCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
               )
               Spacer(modifier = Modifier.width(4.dp))
               Text(
                 text = if (blockedCount > 0) "Bloqueados ($blockedCount)" else "Bloqueados",
-                color = if (blockedCount > 0) MaterialTheme.colorScheme.error else WarmTaupe,
+                color = if (blockedCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium,
               )
             }
@@ -221,10 +208,10 @@ fun AdoptionChatsInboxScreen(
           onClick = { filterMode = InboxFilterMode.ALL },
           label = { Text("Todos") },
           colors = FilterChipDefaults.filterChipColors(
-            containerColor = Color.White,
-            labelColor = EspressoInk,
-            selectedContainerColor = CoralPastelContainer,
-            selectedLabelColor = CoralDeepInk,
+            containerColor = MaterialTheme.colorScheme.surface,
+            labelColor = MaterialTheme.colorScheme.onSurface,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
           ),
         )
         FilterChip(
@@ -232,10 +219,10 @@ fun AdoptionChatsInboxScreen(
           onClick = { filterMode = InboxFilterMode.DIRECT },
           label = { Text("Directos (${visibleDirectChats.size})") },
           colors = FilterChipDefaults.filterChipColors(
-            containerColor = Color.White,
-            labelColor = EspressoInk,
-            selectedContainerColor = MintPastelContainer,
-            selectedLabelColor = MintDeepInk,
+            containerColor = MaterialTheme.colorScheme.surface,
+            labelColor = MaterialTheme.colorScheme.onSurface,
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
           ),
         )
         FilterChip(
@@ -243,10 +230,10 @@ fun AdoptionChatsInboxScreen(
           onClick = { filterMode = InboxFilterMode.ADOPTION },
           label = { Text("Adopción (${visibleAdoptionChats.size})") },
           colors = FilterChipDefaults.filterChipColors(
-            containerColor = Color.White,
-            labelColor = EspressoInk,
-            selectedContainerColor = MintPastelContainer,
-            selectedLabelColor = MintDeepInk,
+            containerColor = MaterialTheme.colorScheme.surface,
+            labelColor = MaterialTheme.colorScheme.onSurface,
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
           ),
         )
       }
@@ -289,7 +276,7 @@ fun AdoptionChatsInboxScreen(
               .padding(32.dp),
           ) {
             Surface(
-              color = WarmBlushSurface,
+              color = MaterialTheme.colorScheme.surfaceVariant,
               shape = CircleShape,
               modifier = Modifier.size(84.dp),
             ) {
@@ -297,7 +284,7 @@ fun AdoptionChatsInboxScreen(
                 Icon(
                   imageVector = Icons.Rounded.MarkChatUnread,
                   contentDescription = null,
-                  tint = CoralPrimary,
+                  tint = MaterialTheme.colorScheme.primary,
                   modifier = Modifier.size(38.dp),
                 )
               }
@@ -306,14 +293,14 @@ fun AdoptionChatsInboxScreen(
             Text(
               text = "Aún no tienes chats privados",
               style = MaterialTheme.typography.titleLarge,
-              color = DeepCharcoalInk,
+              color = MaterialTheme.colorScheme.onSurface,
               textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
               text = "Toca el nombre de cualquier usuario en una publicación o comentario para enviarle un mensaje privado de texto.",
               style = MaterialTheme.typography.bodyMedium,
-              color = WarmTaupe,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
               textAlign = TextAlign.Center,
             )
           }
@@ -331,9 +318,9 @@ fun AdoptionChatsInboxScreen(
             val otherName = chat.otherParticipantName(currentUserId).ifBlank { "Usuario" }
             val otherPhoto = chat.otherParticipantPhotoUrl(currentUserId)
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(20.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onOpenDirectChat(chat) }
@@ -361,7 +348,7 @@ fun AdoptionChatsInboxScreen(
                     Text(
                       text = otherName,
                       style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                      color = DeepCharcoalInk,
+                      color = MaterialTheme.colorScheme.onSurface,
                       maxLines = 1,
                       overflow = TextOverflow.Ellipsis,
                       modifier = Modifier.weight(1f),
@@ -370,24 +357,24 @@ fun AdoptionChatsInboxScreen(
                     Text(
                       text = formatRelativeTime(chat.updatedAt ?: chat.createdAt),
                       style = MaterialTheme.typography.labelSmall,
-                      color = WarmTaupe,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   }
                   Surface(
-                    color = CoralPastelContainer,
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(50),
                   ) {
                     Text(
                       text = "Mensaje privado • Solo texto",
                       style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                      color = CoralDeepInk,
+                      color = MaterialTheme.colorScheme.onPrimaryContainer,
                       modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                   }
                   Text(
                     text = chat.lastMessage.ifBlank { "Conversación iniciada • Toca para escribir" },
                     style = MaterialTheme.typography.bodySmall,
-                    color = WarmTaupe,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                   )
@@ -403,9 +390,9 @@ fun AdoptionChatsInboxScreen(
             val linkedAdoption = adoptionsById[chat.adoptionId]
 
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(20.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onOpenChat(chat) }
@@ -420,7 +407,7 @@ fun AdoptionChatsInboxScreen(
                   modifier = Modifier
                     .size(56.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(WarmBlushSurface),
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                   if (linkedAdoption != null && linkedAdoption.photoBase64.isNotBlank()) {
                     AdoptionPhotoImage(
@@ -432,7 +419,7 @@ fun AdoptionChatsInboxScreen(
                     Icon(
                       imageVector = Icons.Rounded.Pets,
                       contentDescription = null,
-                      tint = CoralPrimary,
+                      tint = MaterialTheme.colorScheme.primary,
                     )
                   }
                 }
@@ -451,7 +438,7 @@ fun AdoptionChatsInboxScreen(
                     Text(
                       text = otherName.ifBlank { "Usuario" },
                       style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                      color = DeepCharcoalInk,
+                      color = MaterialTheme.colorScheme.onSurface,
                       maxLines = 1,
                       overflow = TextOverflow.Ellipsis,
                       modifier = Modifier.weight(1f),
@@ -460,7 +447,7 @@ fun AdoptionChatsInboxScreen(
                     Text(
                       text = formatRelativeTime(chat.updatedAt ?: chat.createdAt),
                       style = MaterialTheme.typography.labelSmall,
-                      color = WarmTaupe,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   }
 
@@ -469,27 +456,27 @@ fun AdoptionChatsInboxScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                   ) {
                     Surface(
-                      color = MintPastelContainer,
+                      color = MaterialTheme.colorScheme.secondaryContainer,
                       shape = RoundedCornerShape(50),
                     ) {
                       Text(
                         text = chat.petName,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MintDeepInk,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                       )
                     }
                     Text(
                       text = roleBadge,
                       style = MaterialTheme.typography.labelSmall,
-                      color = WarmTaupe,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   }
 
                   Text(
                     text = chat.lastMessage.ifBlank { "Conversación iniciada • Toca para escribir" },
                     style = MaterialTheme.typography.bodySmall,
-                    color = WarmTaupe,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                   )
@@ -538,7 +525,7 @@ fun AdoptionChatThreadScreen(
   }
 
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = Modifier
       .fillMaxSize()
       .imePadding(),
@@ -551,7 +538,7 @@ fun AdoptionChatThreadScreen(
     ) {
       // Top chat header
       Surface(
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
       ) {
@@ -568,7 +555,7 @@ fun AdoptionChatThreadScreen(
             Icon(
               imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
               contentDescription = "Volver a mensajes",
-              tint = DeepCharcoalInk,
+              tint = MaterialTheme.colorScheme.onSurface,
             )
           }
 
@@ -600,7 +587,7 @@ fun AdoptionChatThreadScreen(
             Text(
               text = counterpartyName.ifBlank { "Usuario" },
               style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-              color = DeepCharcoalInk,
+              color = MaterialTheme.colorScheme.onSurface,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -608,14 +595,14 @@ fun AdoptionChatThreadScreen(
               Icon(
                 imageVector = Icons.Rounded.Lock,
                 contentDescription = null,
-                tint = MintDeepInk,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(12.dp),
               )
               Spacer(modifier = Modifier.width(4.dp))
               Text(
                 text = "Adopción de ${chat.petName} • Solo texto",
                 style = MaterialTheme.typography.labelSmall,
-                color = WarmTaupe,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
@@ -631,7 +618,7 @@ fun AdoptionChatThreadScreen(
               Icon(
                 imageVector = Icons.Outlined.Block,
                 contentDescription = if (isBlockedByMe) "Desbloquear usuario" else "Bloquear usuario",
-                tint = if (isBlockedByMe) CoralPrimary else EspressoInk,
+                tint = if (isBlockedByMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
               )
             }
           }
@@ -654,7 +641,7 @@ fun AdoptionChatThreadScreen(
 
       // Text-only safety notice
       Surface(
-        color = MintPastelContainer,
+        color = MaterialTheme.colorScheme.secondaryContainer,
         modifier = Modifier.fillMaxWidth(),
       ) {
         Row(
@@ -665,14 +652,14 @@ fun AdoptionChatThreadScreen(
           Icon(
             imageVector = Icons.Rounded.Lock,
             contentDescription = null,
-            tint = MintDeepInk,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.size(13.dp),
           )
           Spacer(modifier = Modifier.width(6.dp))
           Text(
             text = "Chat solo de texto: no se permite enviar imágenes ni videos.",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-            color = MintDeepInk,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
             textAlign = TextAlign.Center,
           )
         }
@@ -707,7 +694,7 @@ fun AdoptionChatThreadScreen(
                   .padding(28.dp),
               ) {
                 Surface(
-                  color = MintPastelContainer,
+                  color = MaterialTheme.colorScheme.secondaryContainer,
                   shape = RoundedCornerShape(18.dp),
                 ) {
                   Row(
@@ -717,14 +704,14 @@ fun AdoptionChatThreadScreen(
                     Icon(
                       imageVector = Icons.Rounded.Lock,
                       contentDescription = null,
-                      tint = MintDeepInk,
+                      tint = MaterialTheme.colorScheme.onSecondaryContainer,
                       modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                       text = "Chat privado entre ustedes dos sobre ${chat.petName}.",
                       style = MaterialTheme.typography.bodySmall,
-                      color = MintDeepInk,
+                      color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                   }
                 }
@@ -732,7 +719,7 @@ fun AdoptionChatThreadScreen(
                 Text(
                   text = "Envía el primer mensaje de texto para coordinar una visita o hacer preguntas.",
                   style = MaterialTheme.typography.bodyMedium,
-                  color = WarmTaupe,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
                   textAlign = TextAlign.Center,
                 )
               }
@@ -762,7 +749,7 @@ fun AdoptionChatThreadScreen(
       // Bottom composer (strictly text-only, or unblock banner if blocked)
       if (isBlockedByMe && onUnblockUser != null) {
         Surface(
-          color = RosePastelContainer,
+          color = MaterialTheme.colorScheme.errorContainer,
           shadowElevation = 6.dp,
           modifier = Modifier.fillMaxWidth(),
         ) {
@@ -776,22 +763,22 @@ fun AdoptionChatThreadScreen(
             Text(
               text = "Bloqueaste a ${counterpartyName.ifBlank { "este usuario" }}. No podrán enviarse mensajes privados.",
               style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-              color = RoseDeepInk,
+              color = MaterialTheme.colorScheme.onErrorContainer,
               textAlign = TextAlign.Center,
             )
             OutlinedButton(
               onClick = onUnblockUser,
               enabled = !isUpdatingSafety,
               shape = RoundedCornerShape(50),
-              border = BorderStroke(1.dp, RoseDeepInk.copy(alpha = 0.5f)),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.5f)),
             ) {
-              Text("Desbloquear usuario", color = RoseDeepInk)
+              Text("Desbloquear usuario", color = MaterialTheme.colorScheme.onErrorContainer)
             }
           }
         }
       } else {
         Surface(
-          color = Color.White,
+          color = MaterialTheme.colorScheme.surface,
           shadowElevation = 8.dp,
           modifier = Modifier.fillMaxWidth(),
         ) {
@@ -804,15 +791,15 @@ fun AdoptionChatThreadScreen(
             OutlinedTextField(
               value = messageText,
               onValueChange = { if (it.length <= 1000) messageText = it },
-              placeholder = { Text("Escribe un mensaje de texto...", color = WarmTaupe) },
+              placeholder = { Text("Escribe un mensaje de texto...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
               maxLines = 4,
               shape = RoundedCornerShape(24.dp),
               colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = CreamCanvas,
-                unfocusedContainerColor = CreamCanvas,
-                focusedTextColor = EspressoInk,
-                unfocusedTextColor = EspressoInk,
-                cursorColor = CoralPrimary,
+                focusedContainerColor = MaterialTheme.colorScheme.background,
+                unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                cursorColor = MaterialTheme.colorScheme.primary,
               ),
               modifier = Modifier
                 .weight(1f)
@@ -820,7 +807,7 @@ fun AdoptionChatThreadScreen(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Surface(
-              color = if (messageText.isNotBlank()) CoralPrimary else CoralPastelContainer,
+              color = if (messageText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
               shape = CircleShape,
               modifier = Modifier.size(48.dp),
             ) {
@@ -836,14 +823,18 @@ fun AdoptionChatThreadScreen(
                 if (isSending) {
                   CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     strokeWidth = 2.dp,
                   )
                 } else {
                   Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Send,
                     contentDescription = "Enviar mensaje privado",
-                    tint = if (messageText.isNotBlank()) Color.White else CoralDeepInk,
+                    tint = if (messageText.isNotBlank()) {
+                      MaterialTheme.colorScheme.onPrimary
+                    } else {
+                      MaterialTheme.colorScheme.onPrimaryContainer
+                    },
                   )
                 }
               }
@@ -871,27 +862,31 @@ private fun ChatMessageBubble(
       modifier = Modifier.fillMaxWidth(),
     ) {
       Surface(
-        color = if (isMine) CoralPrimary else Color.White,
+        color = if (isMine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(
           topStart = 20.dp,
           topEnd = 20.dp,
           bottomStart = if (isMine) 20.dp else 6.dp,
           bottomEnd = if (isMine) 6.dp else 20.dp,
         ),
-        border = if (isMine) null else BorderStroke(1.dp, SoftClayOutline),
+        border = if (isMine) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.widthIn(max = 290.dp),
       ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
           Text(
             text = message.text,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (isMine) Color.White else EspressoInk,
+            color = if (isMine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
           )
           Spacer(modifier = Modifier.height(3.dp))
           Text(
             text = formatRelativeTime(message.createdAt),
             style = MaterialTheme.typography.labelSmall,
-            color = if (isMine) Color.White.copy(alpha = 0.84f) else WarmTaupe,
+            color = if (isMine) {
+              MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
+            } else {
+              MaterialTheme.colorScheme.onSurfaceVariant
+            },
           )
         }
       }
@@ -905,7 +900,7 @@ private fun ChatMessageBubble(
           Icon(
             imageVector = Icons.Outlined.Flag,
             contentDescription = "Denunciar este mensaje",
-            tint = WarmTaupe,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp),
           )
         }

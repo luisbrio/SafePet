@@ -33,11 +33,37 @@ service cloud.firestore {
       return url is string && url.size() <= 500 && url.matches('^https://.+');
     }
 
+    function safeTruncate60(s) {
+      return s.size() > 60 ? s[0:60] : s;
+    }
+
+    function hasTokenName() {
+      return 'name' in request.auth.token &&
+             request.auth.token.name is string &&
+             request.auth.token.name.trim().size() > 0;
+    }
+
+    function isTokenDisplayName(name) {
+      return name is string &&
+             name.size() >= 1 &&
+             name.size() <= 60 &&
+             (
+               (hasTokenName() && name == safeTruncate60(request.auth.token.name.trim())) ||
+               (!hasTokenName() && name == 'Amante Animal')
+             );
+    }
+
+    function isAllowedProfileDisplayName(name) {
+      return name is string &&
+             name.size() >= 1 &&
+             name.size() <= 60 &&
+             !name.matches('(?i).*\\b(safepet|admin|administrador|moderador|soporte|staff)\\b.*');
+    }
+
     function isValidUserProfile(data) {
       return data.userId is string &&
              data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.displayName is string &&
-             data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             isAllowedProfileDisplayName(data.displayName) &&
              (!('photoUrl' in data) || data.photoUrl == null || isValidPhotoUrl(data.photoUrl)) &&
              (!('neighborhood' in data) || data.neighborhood == null || (data.neighborhood is string && data.neighborhood.size() <= 100)) &&
              data.notificationsEnabled is bool &&
@@ -75,6 +101,8 @@ service cloud.firestore {
              data.locationLabel is string && data.locationLabel.size() <= 180 &&
              data.manualLocation is bool &&
              data.mediaType in ['none', 'image', 'video'] &&
+             (!('mediaUrl' in data) || data.mediaUrl == null || isValidPhotoUrl(data.mediaUrl)) &&
+             (!('thumbnailUrl' in data) || data.thumbnailUrl == null || isValidPhotoUrl(data.thumbnailUrl)) &&
              (
                (
                  data.mediaType == 'none' &&
@@ -84,19 +112,78 @@ service cloud.firestore {
                  (!('thumbnailUrl' in data) || data.thumbnailUrl == null)
                ) ||
                (
-                 data.mediaType in ['image', 'video'] &&
-                 (!('mediaBase64' in data) || data.mediaBase64 == null || (data.mediaBase64 is string && data.mediaBase64.size() <= 750000)) &&
-                 (!('thumbnailBase64' in data) || data.thumbnailBase64 == null || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 200000)) &&
-                 (!('mediaUrl' in data) || data.mediaUrl == null || isValidPhotoUrl(data.mediaUrl)) &&
-                 (!('thumbnailUrl' in data) || data.thumbnailUrl == null || isValidPhotoUrl(data.thumbnailUrl))
+                 data.mediaType == 'image' &&
+                 (!('mediaBase64' in data) || data.mediaBase64 == null || (data.mediaBase64 is string && data.mediaBase64.size() <= 250000)) &&
+                 (!('thumbnailBase64' in data) || data.thumbnailBase64 == null || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 100000)) &&
+                 (
+                   ('mediaBase64' in data && data.mediaBase64 is string && data.mediaBase64.size() >= 1) ||
+                   ('mediaUrl' in data && data.mediaUrl is string)
+                 )
+               ) ||
+               (
+                 data.mediaType == 'video' &&
+                 (!('mediaBase64' in data) || data.mediaBase64 == null || (data.mediaBase64 is string && data.mediaBase64.size() <= 650000)) &&
+                 (!('thumbnailBase64' in data) || data.thumbnailBase64 == null || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 100000)) &&
+                 (
+                   ('thumbnailBase64' in data && data.thumbnailBase64 is string && data.thumbnailBase64.size() >= 1) ||
+                   ('thumbnailUrl' in data && data.thumbnailUrl is string)
+                 )
                )
              ) &&
              (!('storageProvider' in data) || data.storageProvider == null || data.storageProvider in ['firestore', 'r2']) &&
              (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp) &&
              (!('mediaPurgedAt' in data) || data.mediaPurgedAt == null || data.mediaPurgedAt is timestamp) &&
              (!('extensionCount' in data) || data.extensionCount == null || (data.extensionCount is int && data.extensionCount >= 0)) &&
+             (!('lastCommentId' in data) || data.lastCommentId == null || isValidId(data.lastCommentId)) &&
              data.commentCount is int && data.commentCount >= 0 &&
              data.reportCount is int && data.reportCount >= 0;
+    }
+
+    function canUpdatePetPost(postId, data, prev, changed) {
+      return isSignedIn() &&
+             isValidId(postId) &&
+             prev.status in ['active', 'resolved'] &&
+             data.authorId == prev.authorId &&
+             data.createdAt == prev.createdAt &&
+             isValidTimestamp(data.updatedAt) &&
+             (
+               (
+                 prev.authorId == request.auth.uid &&
+                 data.status in ['active', 'resolved'] &&
+                 data.commentCount == prev.commentCount &&
+                 data.reportCount == prev.reportCount &&
+                 changed.hasOnly([
+                   'category', 'animalType', 'title', 'description', 'status',
+                   'latitude', 'longitude', 'locationLabel', 'manualLocation',
+                   'mediaType', 'mediaBase64', 'thumbnailBase64',
+                   'mediaUrl', 'thumbnailUrl', 'storageProvider',
+                   'expiresAt', 'mediaPurgedAt', 'extensionCount', 'updatedAt'
+                 ]) &&
+                 isValidPetPost(data)
+               ) ||
+               (
+                 data.commentCount == prev.commentCount + 1 &&
+                 data.reportCount == prev.reportCount &&
+                 changed.hasOnly(['commentCount', 'lastCommentId', 'updatedAt']) &&
+                 'lastCommentId' in data &&
+                 data.lastCommentId is string &&
+                 isValidId(data.lastCommentId) &&
+                 !exists(/databases/$(database)/documents/pet_posts/$(postId)/comments/$(data.lastCommentId)) &&
+                 existsAfter(/databases/$(database)/documents/pet_posts/$(postId)/comments/$(data.lastCommentId)) &&
+                 getAfter(/databases/$(database)/documents/pet_posts/$(postId)/comments/$(data.lastCommentId)).data.authorId == request.auth.uid
+               ) ||
+               (
+                 prev.authorId != request.auth.uid &&
+                 data.commentCount == prev.commentCount &&
+                 data.reportCount == prev.reportCount + 1 &&
+                 !exists(/databases/$(database)/documents/post_reports/$('post_' + postId + '_' + request.auth.uid)) &&
+                 existsAfter(/databases/$(database)/documents/post_reports/$('post_' + postId + '_' + request.auth.uid)) &&
+                 (
+                   (prev.reportCount < 5 && data.status == prev.status && changed.hasOnly(['reportCount', 'updatedAt'])) ||
+                   (prev.reportCount >= 5 && data.status == 'under_review' && changed.hasOnly(['reportCount', 'status', 'updatedAt']))
+                 )
+               )
+             );
     }
 
     function isValidPostComment(data, postId) {
@@ -104,8 +191,7 @@ service cloud.firestore {
              data.postStatus in ['active', 'resolved'] &&
              data.authorId is string &&
              data.authorId == request.auth.uid &&
-             data.authorName is string &&
-             data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             isTokenDisplayName(data.authorName) &&
              data.text is string &&
              data.text.size() >= 1 && data.text.size() <= 500;
     }
@@ -152,7 +238,7 @@ service cloud.firestore {
              data.locationLabel is string && data.locationLabel.size() <= 180 &&
              data.manualLocation is bool &&
              data.photoBase64 is string &&
-             data.photoBase64.size() <= 750000 &&
+             data.photoBase64.size() <= 250000 &&
              (
                data.photoBase64.size() >= 1 ||
                data.status == 'adopted' ||
@@ -163,8 +249,56 @@ service cloud.firestore {
              (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp) &&
              (!('mediaPurgedAt' in data) || data.mediaPurgedAt == null || data.mediaPurgedAt is timestamp) &&
              (!('extensionCount' in data) || data.extensionCount == null || (data.extensionCount is int && data.extensionCount >= 0)) &&
+             (!('lastCommentId' in data) || data.lastCommentId == null || isValidId(data.lastCommentId)) &&
              data.commentCount is int && data.commentCount >= 0 &&
              data.reportCount is int && data.reportCount >= 0;
+    }
+
+    function canUpdateAdoption(adoptionId, data, prev, changed) {
+      return isSignedIn() &&
+             isValidId(adoptionId) &&
+             prev.status in ['available', 'adopted'] &&
+             data.authorId == prev.authorId &&
+             data.createdAt == prev.createdAt &&
+             isValidTimestamp(data.updatedAt) &&
+             (
+               (
+                 prev.authorId == request.auth.uid &&
+                 data.status in ['available', 'adopted'] &&
+                 data.commentCount == prev.commentCount &&
+                 data.reportCount == prev.reportCount &&
+                 changed.hasOnly([
+                   'petName', 'animalType', 'sex', 'ageGroup', 'size', 'breed',
+                   'description', 'vaccinated', 'sterilized', 'status',
+                   'latitude', 'longitude', 'locationLabel', 'manualLocation',
+                   'photoBase64', 'photoUrl', 'storageProvider',
+                   'expiresAt', 'mediaPurgedAt', 'extensionCount', 'updatedAt'
+                 ]) &&
+                 isValidAdoptionPost(data)
+               ) ||
+               (
+                 data.commentCount == prev.commentCount + 1 &&
+                 data.reportCount == prev.reportCount &&
+                 changed.hasOnly(['commentCount', 'lastCommentId', 'updatedAt']) &&
+                 'lastCommentId' in data &&
+                 data.lastCommentId is string &&
+                 isValidId(data.lastCommentId) &&
+                 !exists(/databases/$(database)/documents/adoptions/$(adoptionId)/comments/$(data.lastCommentId)) &&
+                 existsAfter(/databases/$(database)/documents/adoptions/$(adoptionId)/comments/$(data.lastCommentId)) &&
+                 getAfter(/databases/$(database)/documents/adoptions/$(adoptionId)/comments/$(data.lastCommentId)).data.authorId == request.auth.uid
+               ) ||
+               (
+                 prev.authorId != request.auth.uid &&
+                 data.commentCount == prev.commentCount &&
+                 data.reportCount == prev.reportCount + 1 &&
+                 !exists(/databases/$(database)/documents/adoption_reports/$('adopt_' + adoptionId + '_' + request.auth.uid)) &&
+                 existsAfter(/databases/$(database)/documents/adoption_reports/$('adopt_' + adoptionId + '_' + request.auth.uid)) &&
+                 (
+                   (prev.reportCount < 5 && data.status == prev.status && changed.hasOnly(['reportCount', 'updatedAt'])) ||
+                   (prev.reportCount >= 5 && data.status == 'under_review' && changed.hasOnly(['reportCount', 'status', 'updatedAt']))
+                 )
+               )
+             );
     }
 
     function isValidAdoptionComment(data, adoptionId) {
@@ -172,8 +306,7 @@ service cloud.firestore {
              data.adoptionStatus in ['available', 'adopted'] &&
              data.authorId is string &&
              data.authorId == request.auth.uid &&
-             data.authorName is string &&
-             data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             isTokenDisplayName(data.authorName) &&
              data.text is string &&
              data.text.size() >= 1 && data.text.size() <= 500;
     }
@@ -204,8 +337,7 @@ service cloud.firestore {
       return data.chatId == chatId &&
              data.senderId is string &&
              data.senderId == request.auth.uid &&
-             data.senderName is string &&
-             data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             isTokenDisplayName(data.senderName) &&
              data.participantIds is list &&
              data.participantIds.size() == 2 &&
              data.participantIds[0] is string &&
@@ -223,8 +355,7 @@ service cloud.firestore {
     function isValidPublicProfile(data) {
       return data.userId is string &&
              isValidId(data.userId) &&
-             data.displayName is string &&
-             data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             isAllowedProfileDisplayName(data.displayName) &&
              (!('photoUrl' in data) || data.photoUrl == null || isValidPhotoUrl(data.photoUrl));
     }
 
@@ -249,8 +380,7 @@ service cloud.firestore {
       return data.chatId == chatId &&
              data.senderId is string &&
              data.senderId == request.auth.uid &&
-             data.senderName is string &&
-             data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             isTokenDisplayName(data.senderName) &&
              data.participantIds is list &&
              data.participantIds.size() == 2 &&
              data.participantIds[0] is string &&
@@ -372,6 +502,7 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
                        isValidId(postId) &&
                        incoming().authorId == request.auth.uid &&
+                       isTokenDisplayName(incoming().authorName) &&
                        incoming().status == 'active' &&
                        incoming().commentCount == 0 &&
                        incoming().reportCount == 0 &&
@@ -387,59 +518,13 @@ service cloud.firestore {
                          'locationLabel', 'manualLocation', 'mediaType',
                          'mediaBase64', 'thumbnailBase64', 'mediaUrl', 'thumbnailUrl',
                          'storageProvider', 'expiresAt', 'mediaPurgedAt', 'extensionCount',
-                         'commentCount', 'reportCount', 'createdAt', 'updatedAt'
+                         'lastCommentId', 'commentCount', 'reportCount', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidTimestamp(incoming().createdAt) &&
                        isValidTimestamp(incoming().updatedAt) &&
                        isValidPetPost(incoming());
 
-      allow update: if isSignedIn() &&
-                       isValidId(postId) &&
-                       isValidPetPost(incoming()) &&
-                       incoming().authorId == existing().authorId &&
-                       incoming().createdAt == existing().createdAt &&
-                       isValidTimestamp(incoming().updatedAt) &&
-                       (
-                         (
-                           existing().authorId == request.auth.uid &&
-                           existing().status in ['active', 'resolved'] &&
-                           incoming().status in ['active', 'resolved'] &&
-                           incoming().commentCount == existing().commentCount &&
-                           incoming().reportCount == existing().reportCount &&
-                           incoming().diff(existing()).affectedKeys().hasOnly([
-                             'category', 'animalType', 'title', 'description', 'status',
-                             'latitude', 'longitude', 'locationLabel', 'manualLocation',
-                             'mediaType', 'mediaBase64', 'thumbnailBase64',
-                             'mediaUrl', 'thumbnailUrl', 'storageProvider',
-                             'expiresAt', 'mediaPurgedAt', 'extensionCount', 'updatedAt'
-                           ])
-                         ) ||
-                         (
-                           existing().status in ['active', 'resolved'] &&
-                           incoming().commentCount == existing().commentCount + 1 &&
-                           incoming().reportCount == existing().reportCount &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'updatedAt'])
-                         ) ||
-                         (
-                           existing().status in ['active', 'resolved'] &&
-                           existing().authorId != request.auth.uid &&
-                           incoming().commentCount == existing().commentCount &&
-                           incoming().reportCount == existing().reportCount + 1 &&
-                           !exists(/databases/$(database)/documents/post_reports/$('post_' + postId + '_' + request.auth.uid)) &&
-                           existsAfter(/databases/$(database)/documents/post_reports/$('post_' + postId + '_' + request.auth.uid)) &&
-                           (
-                             (
-                               existing().reportCount < 5 &&
-                               incoming().status == existing().status &&
-                               incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'updatedAt'])
-                             ) || (
-                               existing().reportCount >= 5 &&
-                               incoming().status == 'under_review' &&
-                               incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'status', 'updatedAt'])
-                             )
-                           )
-                         )
-                       );
+      allow update: if canUpdatePetPost(postId, incoming(), existing(), incoming().diff(existing()).affectedKeys());
 
       allow delete: if isSignedIn() && isValidId(postId) && existing().authorId == request.auth.uid;
 
@@ -513,6 +598,7 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
                        isValidId(adoptionId) &&
                        incoming().authorId == request.auth.uid &&
+                       isTokenDisplayName(incoming().authorName) &&
                        incoming().status == 'available' &&
                        incoming().commentCount == 0 &&
                        incoming().reportCount == 0 &&
@@ -528,59 +614,13 @@ service cloud.firestore {
                          'status', 'latitude', 'longitude', 'locationLabel', 'manualLocation',
                          'photoBase64', 'photoUrl', 'storageProvider',
                          'expiresAt', 'mediaPurgedAt', 'extensionCount',
-                         'commentCount', 'reportCount', 'createdAt', 'updatedAt'
+                         'lastCommentId', 'commentCount', 'reportCount', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidTimestamp(incoming().createdAt) &&
                        isValidTimestamp(incoming().updatedAt) &&
                        isValidAdoptionPost(incoming());
 
-      allow update: if isSignedIn() &&
-                       isValidId(adoptionId) &&
-                       isValidAdoptionPost(incoming()) &&
-                       incoming().authorId == existing().authorId &&
-                       incoming().createdAt == existing().createdAt &&
-                       isValidTimestamp(incoming().updatedAt) &&
-                       (
-                         (
-                           existing().authorId == request.auth.uid &&
-                           existing().status in ['available', 'adopted'] &&
-                           incoming().status in ['available', 'adopted'] &&
-                           incoming().commentCount == existing().commentCount &&
-                           incoming().reportCount == existing().reportCount &&
-                           incoming().diff(existing()).affectedKeys().hasOnly([
-                             'petName', 'animalType', 'sex', 'ageGroup', 'size', 'breed',
-                             'description', 'vaccinated', 'sterilized', 'status',
-                             'latitude', 'longitude', 'locationLabel', 'manualLocation',
-                             'photoBase64', 'photoUrl', 'storageProvider',
-                             'expiresAt', 'mediaPurgedAt', 'extensionCount', 'updatedAt'
-                           ])
-                         ) ||
-                         (
-                           existing().status in ['available', 'adopted'] &&
-                           incoming().commentCount == existing().commentCount + 1 &&
-                           incoming().reportCount == existing().reportCount &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'updatedAt'])
-                         ) ||
-                         (
-                           existing().status in ['available', 'adopted'] &&
-                           existing().authorId != request.auth.uid &&
-                           incoming().commentCount == existing().commentCount &&
-                           incoming().reportCount == existing().reportCount + 1 &&
-                           !exists(/databases/$(database)/documents/adoption_reports/$('adopt_' + adoptionId + '_' + request.auth.uid)) &&
-                           existsAfter(/databases/$(database)/documents/adoption_reports/$('adopt_' + adoptionId + '_' + request.auth.uid)) &&
-                           (
-                             (
-                               existing().reportCount < 5 &&
-                               incoming().status == existing().status &&
-                               incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'updatedAt'])
-                             ) || (
-                               existing().reportCount >= 5 &&
-                               incoming().status == 'under_review' &&
-                               incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'status', 'updatedAt'])
-                             )
-                           )
-                         )
-                       );
+      allow update: if canUpdateAdoption(adoptionId, incoming(), existing(), incoming().diff(existing()).affectedKeys());
 
       allow delete: if isSignedIn() && isValidId(adoptionId) && existing().authorId == request.auth.uid;
 
@@ -648,9 +688,11 @@ service cloud.firestore {
                        isValidTimestamp(incoming().createdAt) &&
                        isValidTimestamp(incoming().updatedAt) &&
                        isValidAdoptionChat(incoming()) &&
+                       isTokenDisplayName(incoming().adopterName) &&
                        !isBlockedBetween(incoming().ownerId, incoming().adopterId) &&
                        exists(/databases/$(database)/documents/adoptions/$(incoming().adoptionId)) &&
                        get(/databases/$(database)/documents/adoptions/$(incoming().adoptionId)).data.authorId == incoming().ownerId &&
+                       get(/databases/$(database)/documents/adoptions/$(incoming().adoptionId)).data.authorName == incoming().ownerName &&
                        get(/databases/$(database)/documents/adoptions/$(incoming().adoptionId)).data.status in ['available', 'adopted'];
 
       allow update: if isSignedIn() &&
@@ -766,6 +808,24 @@ service cloud.firestore {
                        isValidTimestamp(incoming().createdAt) &&
                        isValidTimestamp(incoming().updatedAt) &&
                        isValidDirectChat(incoming()) &&
+                       (
+                         (
+                           incoming().user1Id == request.auth.uid &&
+                           isTokenDisplayName(incoming().user1Name) &&
+                           (
+                             !exists(/databases/$(database)/documents/public_profiles/$(incoming().user2Id)) ||
+                             incoming().user2Name == get(/databases/$(database)/documents/public_profiles/$(incoming().user2Id)).data.displayName
+                           )
+                         ) ||
+                         (
+                           incoming().user2Id == request.auth.uid &&
+                           isTokenDisplayName(incoming().user2Name) &&
+                           (
+                             !exists(/databases/$(database)/documents/public_profiles/$(incoming().user1Id)) ||
+                             incoming().user1Name == get(/databases/$(database)/documents/public_profiles/$(incoming().user1Id)).data.displayName
+                           )
+                         )
+                       ) &&
                        !isBlockedBetween(incoming().user1Id, incoming().user2Id);
 
       allow update: if isSignedIn() &&

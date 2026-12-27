@@ -39,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,13 +47,6 @@ import com.example.data.model.PetPost
 import com.example.ui.components.CategoryPill
 import com.example.ui.components.PostMediaThumbnail
 import com.example.ui.components.formatRelativeTime
-import com.example.ui.theme.CreamCanvas
-import com.example.ui.theme.HoneyDeepInk
-import com.example.ui.theme.HoneyPastelContainer
-import com.example.ui.theme.MintDeepInk
-import com.example.ui.theme.MintPastelContainer
-import com.example.ui.theme.SoftClayOutline
-import com.example.ui.theme.WarmBlushSurface
 import com.example.util.GeoPointData
 import com.example.util.LocationHelper
 import com.example.util.NearbyNotificationManager
@@ -99,7 +91,7 @@ fun NearbyAlertsSheet(
   }
 
   Surface(
-    color = CreamCanvas,
+    color = MaterialTheme.colorScheme.background,
     modifier = Modifier.fillMaxSize(),
   ) {
     Column(
@@ -136,9 +128,9 @@ fun NearbyAlertsSheet(
       ) {
         item {
           Surface(
-            color = WarmBlushSurface,
+            color = MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.dp, SoftClayOutline),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(
@@ -177,7 +169,7 @@ fun NearbyAlertsSheet(
 
               if (!hasSystemNotifPerm) {
                 Surface(
-                  color = HoneyPastelContainer,
+                  color = MaterialTheme.colorScheme.tertiaryContainer,
                   shape = RoundedCornerShape(14.dp),
                   modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -188,15 +180,15 @@ fun NearbyAlertsSheet(
                     Text(
                       text = "Activa el permiso de notificaciones para recibir avisos del sistema.",
                       style = MaterialTheme.typography.bodySmall,
-                      color = HoneyDeepInk,
+                      color = MaterialTheme.colorScheme.onTertiaryContainer,
                       modifier = Modifier.weight(1f),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                       onClick = onRequestNotificationPermission,
                       colors = ButtonDefaults.buttonColors(
-                        containerColor = HoneyDeepInk,
-                        contentColor = Color.White,
+                        containerColor = MaterialTheme.colorScheme.tertiary,
+                        contentColor = MaterialTheme.colorScheme.onTertiary,
                       ),
                       shape = RoundedCornerShape(50),
                     ) {
@@ -246,7 +238,7 @@ fun NearbyAlertsSheet(
         if (nearbyPosts.isEmpty()) {
           item {
             Surface(
-              color = MintPastelContainer.copy(alpha = 0.55f),
+              color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
               shape = RoundedCornerShape(20.dp),
               modifier = Modifier.fillMaxWidth(),
             ) {
@@ -257,7 +249,7 @@ fun NearbyAlertsSheet(
                   "No hay reportes activos dentro de ${radiusSlider.roundToInt()} km en este momento."
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = MintDeepInk,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.padding(16.dp),
               )
             }
@@ -265,9 +257,9 @@ fun NearbyAlertsSheet(
         } else {
           items(nearbyPosts, key = { it.first.id }) { (post, distKm) ->
             Surface(
-              color = Color.White,
+              color = MaterialTheme.colorScheme.surface,
               shape = RoundedCornerShape(20.dp),
-              border = BorderStroke(1.dp, SoftClayOutline),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onSelectPost(post) },
