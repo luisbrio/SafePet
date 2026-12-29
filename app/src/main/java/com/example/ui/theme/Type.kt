@@ -10,23 +10,20 @@ import com.example.R
 
 val QuicksandFontFamily = FontFamily(
   Font(R.font.quicksand, FontWeight.Normal),
-  Font(R.font.quicksand, FontWeight.Medium),
-  Font(R.font.quicksand, FontWeight.SemiBold),
-  Font(R.font.quicksand, FontWeight.Bold),
+  Font(R.font.quicksand_medium, FontWeight.Medium),
+  Font(R.font.quicksand_semibold, FontWeight.SemiBold),
+  Font(R.font.quicksand_bold, FontWeight.Bold),
 )
 
 val NunitoFontFamily = FontFamily(
   Font(R.font.nunito, FontWeight.Normal),
-  Font(R.font.nunito, FontWeight.Medium),
-  Font(R.font.nunito, FontWeight.SemiBold),
-  Font(R.font.nunito, FontWeight.Bold),
+  Font(R.font.nunito_medium, FontWeight.Medium),
+  Font(R.font.nunito_semibold, FontWeight.SemiBold),
+  Font(R.font.nunito_bold, FontWeight.Bold),
 )
 
 val CaveatFontFamily = FontFamily(
   Font(R.font.caveat, FontWeight.Normal),
-  Font(R.font.caveat, FontWeight.Medium),
-  Font(R.font.caveat, FontWeight.SemiBold),
-  Font(R.font.caveat, FontWeight.Bold),
 )
 
 val TitanOneFontFamily = FontFamily(

@@ -216,7 +216,7 @@ class MapScreenStartupTest {
 
     // Floating top header: SafePet logo, [Mapa | Adopción] switcher, profile avatar
     composeRule.onNodeWithTag("main_top_wordmark").assertIsDisplayed()
-    composeRule.onNodeWithTag("nav_tab_map").assertIsDisplayed().assertIsSelected()
+    composeRule.onNodeWithTag("bottom_nav_map").assertIsDisplayed().assertIsSelected()
     composeRule.onNodeWithTag("nav_tab_adoption").assertIsDisplayed().assertIsNotSelected()
     composeRule.onNodeWithTag("profile_button").assertIsDisplayed()
 
@@ -226,7 +226,7 @@ class MapScreenStartupTest {
     composeRule.onNodeWithTag("filter_chip_found").assertIsDisplayed()
     composeRule.onNodeWithTag("filter_vet_clinics_chip").assertDoesNotExist()
     composeRule.onNodeWithTag("vet_clinics_toggle").assertIsDisplayed().assertIsOn()
-    composeRule.onNodeWithText("VETS").assertIsDisplayed()
+    composeRule.onNodeWithText("Veterinarias").assertIsDisplayed()
 
     // Tapping the VETS toggle switches clinic visibility OFF and back ON cleanly
     composeRule.onNodeWithTag("vet_clinics_toggle").performClick()
@@ -246,13 +246,13 @@ class MapScreenStartupTest {
     composeRule.onNodeWithTag("publish_fab").assertIsDisplayed()
     composeRule.onNodeWithText("Publicar").assertIsDisplayed()
     composeRule.onNodeWithTag("alerts_button").assertIsDisplayed()
-    composeRule.onNodeWithTag("bottom_nav_profile").assertIsDisplayed()
+    composeRule.onNodeWithTag("nav_tab_messages").assertIsDisplayed()
 
-    // Switch to Adoption gallery via top switcher
+    // Switch to Adoption gallery via bottom bar
     composeRule.onNodeWithTag("nav_tab_adoption").performClick()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("nav_tab_adoption").assertIsSelected()
-    composeRule.onNodeWithTag("nav_tab_map").assertIsNotSelected()
+    composeRule.onNodeWithTag("bottom_nav_map").assertIsNotSelected()
     composeRule.onNodeWithText("Adopción responsable").assertIsDisplayed()
 
     // Switch back to Map via bottom bar
@@ -260,7 +260,7 @@ class MapScreenStartupTest {
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("active_posts_count_pill").assertIsDisplayed()
 
-    // Switch to List mode via bottom bar
+    // Switch to List mode via the floating button
     composeRule.onNodeWithTag("toggle_list_map_button").performClick()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("active_posts_count_pill").assertDoesNotExist()
@@ -269,7 +269,7 @@ class MapScreenStartupTest {
 
   @Test
   @org.robolectric.annotation.Config(qualifiers = "w360dp-h740dp-xhdpi")
-  fun mainFeatureScreen_topModeSwitcher_doesNotClipAdoptionOnCompactWidth() {
+  fun mainFeatureScreen_bottomBar_doesNotClipAdoptionOnCompactWidth() {
     composeRule.setContent {
       SafePetTheme {
         MainFeatureScreen(
@@ -291,33 +291,14 @@ class MapScreenStartupTest {
       "Expected TextLayoutResult for Adopción",
       textLayoutResults.isNotEmpty(),
     )
-    val logoNode = composeRule.onNodeWithTag("main_top_wordmark").fetchSemanticsNode()
-    val mapTab = composeRule.onNodeWithTag("nav_tab_map").fetchSemanticsNode()
-    val profileNode = composeRule.onNodeWithTag("profile_button").fetchSemanticsNode()
-    val dm = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>().resources.displayMetrics
-    val d = dm.density
-    val availableBetweenLogoAndProfileDp = (profileNode.boundsInRoot.left - logoNode.boundsInRoot.right) / d
-    val logoWidthDp = logoNode.boundsInRoot.width / d
-
     org.junit.Assert.assertTrue(
-      "Expected compact logo width (~90dp) on 360dp screen, got ${logoWidthDp}dp",
-      logoWidthDp in 82f..96f,
+      "Expected 'Adopción' label inside its bottom bar item",
+      adoptionTextNode.boundsInRoot.left >= adoptionTab.boundsInRoot.left - 1f &&
+        adoptionTextNode.boundsInRoot.right <= adoptionTab.boundsInRoot.right + 1f,
     )
-    org.junit.Assert.assertTrue(
-      "Expected at least 196dp between logo and avatar on 360dp screen for [Mapa | Adopción], got ${availableBetweenLogoAndProfileDp}dp",
-      availableBetweenLogoAndProfileDp >= 196f,
-    )
-    org.junit.Assert.assertTrue(
-      "Expected 'Adopción' tab not to overlap 'Mapa' tab",
-      adoptionTab.boundsInRoot.left >= mapTab.boundsInRoot.right - 1f,
-    )
-    org.junit.Assert.assertTrue(
-      "Expected 'Adopción' text right edge (${adoptionTextNode.boundsInRoot.right / d}dp) inside tab (${adoptionTab.boundsInRoot.right / d}dp)",
-      adoptionTextNode.boundsInRoot.right <= adoptionTab.boundsInRoot.right + 1f,
-    )
-    org.junit.Assert.assertTrue(
-      "Expected 'Adopción' tab (${adoptionTab.boundsInRoot.right / d}dp) to stay left of avatar (${profileNode.boundsInRoot.left / d}dp)",
-      adoptionTab.boundsInRoot.right <= profileNode.boundsInRoot.left,
+    org.junit.Assert.assertFalse(
+      "Expected 'Adopción' not to be truncated",
+      textLayoutResults.first().hasVisualOverflow,
     )
   }
 
@@ -1839,18 +1820,18 @@ class MapScreenStartupTest {
     assertEquals(16.5, DEFAULT_COMMUNITY_MAP_ZOOM, 0.01)
 
     val lostSpec = solidPinSpecFor(PostCategory.LOST, isResolved = false)
-    assertEquals(0xFFE53935.toInt(), lostSpec.fillColorInt)
-    assertEquals(0xFFFFFFFF.toInt(), lostSpec.symbolColorInt)
-    assertEquals(PinSymbolKind.PAW, lostSpec.symbolKind)
+    assertEquals(0xFFE3A12B.toInt(), lostSpec.fillColorInt)
+    assertEquals(0xFF2F2522.toInt(), lostSpec.symbolColorInt)
+    assertEquals(PinSymbolKind.SEARCH, lostSpec.symbolKind)
 
     val foundSpec = solidPinSpecFor(PostCategory.FOUND, isResolved = false)
     assertEquals(0xFF2E9E5B.toInt(), foundSpec.fillColorInt)
     assertEquals(0xFFFFFFFF.toInt(), foundSpec.symbolColorInt)
-    assertEquals(PinSymbolKind.PAW, foundSpec.symbolKind)
+    assertEquals(PinSymbolKind.HEART, foundSpec.symbolKind)
 
     val abuseSpec = solidPinSpecFor(PostCategory.ABUSE, isResolved = false)
-    assertEquals(0xFFFF7A1A.toInt(), abuseSpec.fillColorInt)
-    assertEquals(0xFF141110.toInt(), abuseSpec.symbolColorInt)
+    assertEquals(0xFFA83B68.toInt(), abuseSpec.fillColorInt)
+    assertEquals(0xFFFFFFFF.toInt(), abuseSpec.symbolColorInt)
     assertEquals(PinSymbolKind.EXCLAMATION, abuseSpec.symbolKind)
 
     val resolvedSpec = solidPinSpecFor(PostCategory.LOST, isResolved = true)

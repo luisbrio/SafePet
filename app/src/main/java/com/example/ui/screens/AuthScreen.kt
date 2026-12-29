@@ -70,8 +70,6 @@ import com.example.auth.AuthManager
 import com.example.ui.theme.AuthAlertPillBg
 import com.example.ui.theme.AuthAlertPillInk
 import com.example.ui.theme.AuthGoogleInk
-import com.example.ui.theme.AuthGooglePill
-import com.example.ui.theme.AuthGooglePillBorder
 import com.example.ui.theme.AuthMapPillBg
 import com.example.ui.theme.AuthMapPillInk
 import com.example.ui.theme.AuthMediaPillBg
@@ -292,12 +290,11 @@ fun AuthScreen(
           },
           enabled = !isBusy,
           shape = RoundedCornerShape(50),
-          border = BorderStroke(1.dp, if (isDark) MaterialTheme.colorScheme.outline else AuthGooglePillBorder),
           colors = ButtonDefaults.buttonColors(
-            containerColor = if (isDark) MaterialTheme.colorScheme.primary else AuthGooglePill,
-            contentColor = if (isDark) MaterialTheme.colorScheme.onPrimary else AuthGoogleInk,
-            disabledContainerColor = (if (isDark) MaterialTheme.colorScheme.primary else AuthGooglePill).copy(alpha = 0.72f),
-            disabledContentColor = (if (isDark) MaterialTheme.colorScheme.onPrimary else AuthGoogleInk).copy(alpha = 0.75f),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+            disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
           ),
           elevation = ButtonDefaults.buttonElevation(
             defaultElevation = 2.dp,
@@ -311,7 +308,7 @@ fun AuthScreen(
           if (isLoadingGoogle || isCheckingAuto) {
             CircularProgressIndicator(
               modifier = Modifier.size(20.dp),
-              color = if (isDark) MaterialTheme.colorScheme.onPrimary else AuthGoogleInk,
+              color = MaterialTheme.colorScheme.onPrimary,
               strokeWidth = 2.4.dp,
             )
             Spacer(modifier = Modifier.width(12.dp))

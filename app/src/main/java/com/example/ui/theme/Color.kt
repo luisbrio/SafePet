@@ -13,7 +13,7 @@ val EspressoInk = Color(0xFF2F2522)
 val WarmTaupe = Color(0xFF6E5F5A)
 
 // Primary: Pastel Coral / Terracotta
-val CoralPrimary = Color(0xFFD96B62)
+val CoralPrimary = Color(0xFFA8502F) // Terracota del logo, oscurecida para texto legible
 val CoralPastelContainer = Color(0xFFFDE2DF)
 val CoralDeepInk = Color(0xFF5D211D)
 
@@ -77,7 +77,7 @@ val AuthAlertPillBg = Color(0xFFEEE9FB)
 val AuthAlertPillInk = Color(0xFF3C2A66)
 
 // Main map & bottom bar mockup tokens
-val PublishOrange = Color(0xFFFF6B35)
+val PublishOrange = Color(0xFFC16643) // Solo para el botón circular "Publicar"
 val SelectedChipDarkBrown = Color(0xFF42281D)
 val DarkSelectedChipWarm = Color(0xFFECC6B9)
 val GpsBlueAccent = Color(0xFF1A9BC9)

@@ -71,6 +71,8 @@ import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.Badge
@@ -165,6 +167,7 @@ import com.example.ui.theme.LavenderDeepInk
 import com.example.ui.theme.LavenderPastel
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.PublishOrange
+import com.example.ui.theme.EspressoInk
 import com.example.ui.theme.SelectedChipDarkBrown
 import com.example.ui.viewmodel.AdoptionViewModel
 import com.example.ui.viewmodel.DirectChatViewModel
@@ -656,6 +659,18 @@ fun MainFeatureScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 0.dp)
                     .padding(bottom = bottomOverlayClearance),
+                  onShowList = { viewModel.toggleListMode() },
+                )
+              }
+
+              if (uiState.isListMode && activeSheet == ActiveOverlaySheet.NONE) {
+                ListMapToggleButton(
+                  isListMode = true,
+                  onClick = { viewModel.toggleListMode() },
+                  modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 16.dp, bottom = bottomOverlayClearance),
                 )
               }
 
@@ -731,6 +746,7 @@ fun MainFeatureScreen(
                   activeSheet = ActiveOverlaySheet.DIRECT_CHAT
                 },
                 onOpenBlockedUsers = { showBlockedUsersDialog = true },
+                modifier = Modifier.padding(bottom = if (useNavigationRail) 0.dp else 92.dp),
               )
             }
           }
@@ -746,10 +762,7 @@ fun MainFeatureScreen(
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               SafePetTopModeHeader(
-                currentTab = currentTab,
                 photoUrl = uiState.userProfile?.photoUrl,
-                onSelectMapTab = { currentTab = MainTab.MAP },
-                onSelectAdoptionTab = { currentTab = MainTab.ADOPTION },
                 onOpenProfile = { activeSheet = ActiveOverlaySheet.PROFILE },
               )
 
@@ -782,16 +795,14 @@ fun MainFeatureScreen(
           if (!useNavigationRail && activeSheet == ActiveOverlaySheet.NONE) {
             SafePetBottomNavBar(
               currentTab = currentTab,
-              isListMode = uiState.isListMode,
               nearbyCount = nearbyCount,
+              chatsCount = chatsCount,
               onSelectMap = {
                 currentTab = MainTab.MAP
                 if (uiState.isListMode) viewModel.toggleListMode()
               },
-              onSelectList = {
-                currentTab = MainTab.MAP
-                if (!uiState.isListMode) viewModel.toggleListMode()
-              },
+              onSelectAdoption = { currentTab = MainTab.ADOPTION },
+              onOpenMessages = { currentTab = MainTab.MESSAGES },
               onPublishClick = {
                 val target = if (currentTab == MainTab.ADOPTION) {
                   ActiveOverlaySheet.ADOPTION_PUBLISH
@@ -801,7 +812,6 @@ fun MainFeatureScreen(
                 launchPublishFlow(target)
               },
               onOpenAlerts = { activeSheet = ActiveOverlaySheet.ALERTS },
-              onOpenProfile = { activeSheet = ActiveOverlaySheet.PROFILE },
               catController = if (isCatCompanionVisible) tuxedoCatController else null,
               companionPet = selectedCompanion,
               modifier = Modifier.align(Alignment.BottomCenter),
@@ -1511,19 +1521,14 @@ fun MainFeatureScreen(
 
 @Composable
 private fun SafePetTopModeHeader(
-  currentTab: MainTab,
   photoUrl: String?,
-  onSelectMapTab: () -> Unit,
-  onSelectAdoptionTab: () -> Unit,
   onOpenProfile: () -> Unit,
 ) {
   BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-    val isCompactHeader = maxWidth < 390.dp
     val logoWidth = (maxWidth * 0.25f).coerceIn(82.dp, 114.dp)
 
     Row(
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(if (isCompactHeader) 4.dp else 6.dp),
       modifier = Modifier
         .fillMaxWidth()
         .padding(start = 10.dp, end = 4.dp),
@@ -1546,18 +1551,7 @@ private fun SafePetTopModeHeader(
         )
       }
 
-      // Center [Mapa | Adopción] pill switcher with animated sliding terracotta indicator
-      Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier.weight(1f),
-      ) {
-        TopModeSegmentedSwitcher(
-          currentTab = currentTab,
-          compact = isCompactHeader,
-          onSelectMapTab = onSelectMapTab,
-          onSelectAdoptionTab = onSelectAdoptionTab,
-        )
-      }
+      Spacer(modifier = Modifier.weight(1f))
 
       // Top-right circular profile avatar (48dp touch target)
       IconButton(
@@ -1593,181 +1587,6 @@ private fun SafePetTopModeHeader(
         }
       }
     }
-  }
-}
-
-private data class TopModeSegmentBounds(
-  val leftPx: Int,
-  val size: IntSize,
-)
-
-@Composable
-private fun TopModeSegmentedSwitcher(
-  currentTab: MainTab,
-  compact: Boolean,
-  onSelectMapTab: () -> Unit,
-  onSelectAdoptionTab: () -> Unit,
-) {
-  val density = LocalDensity.current
-  val activeTab = if (currentTab == MainTab.ADOPTION) MainTab.ADOPTION else MainTab.MAP
-  var tabBounds by remember { mutableStateOf<Map<MainTab, TopModeSegmentBounds>>(emptyMap()) }
-  val targetBounds = tabBounds[activeTab]
-
-  val pillOffsetX = remember { Animatable(0f) }
-  val pillWidth = remember { Animatable(0f) }
-  val pillHeight = remember { Animatable(0f) }
-  var hasSnappedInitial by remember { mutableStateOf(false) }
-
-  LaunchedEffect(activeTab, targetBounds) {
-    val bounds = targetBounds ?: return@LaunchedEffect
-    if (bounds.size.width <= 0 || bounds.size.height <= 0) return@LaunchedEffect
-    if (!hasSnappedInitial) {
-      pillOffsetX.snapTo(bounds.leftPx.toFloat())
-      pillWidth.snapTo(bounds.size.width.toFloat())
-      pillHeight.snapTo(bounds.size.height.toFloat())
-      hasSnappedInitial = true
-    } else {
-      val animSpec = spring<Float>(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = 520f,
-      )
-      launch { pillOffsetX.animateTo(bounds.leftPx.toFloat(), animSpec) }
-      launch { pillWidth.animateTo(bounds.size.width.toFloat(), animSpec) }
-      launch { pillHeight.animateTo(bounds.size.height.toFloat(), animSpec) }
-    }
-  }
-
-  val pillBrush = remember {
-    Brush.verticalGradient(
-      colors = listOf(
-        Color(0xFFD57254),
-        AuthLogoTerracotta,
-      ),
-    )
-  }
-
-  Surface(
-    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-    shape = RoundedCornerShape(50),
-    shadowElevation = 6.dp,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)),
-  ) {
-    Box(modifier = Modifier.padding(3.dp)) {
-      if (hasSnappedInitial && pillWidth.value > 0f && pillHeight.value > 0f) {
-        Box(
-          modifier = Modifier
-            .offset { IntOffset(pillOffsetX.value.toInt(), 0) }
-            .width(with(density) { pillWidth.value.toDp() })
-            .height(with(density) { pillHeight.value.toDp() })
-            .shadow(elevation = 2.dp, shape = RoundedCornerShape(50), clip = false)
-            .clip(RoundedCornerShape(50))
-            .background(brush = pillBrush),
-        )
-      }
-
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.selectableGroup(),
-      ) {
-        TopModeTabSegment(
-          selected = activeTab == MainTab.MAP,
-          selectedIcon = Icons.Rounded.Map,
-          unselectedIcon = Icons.Outlined.Map,
-          label = "Mapa",
-          compact = compact,
-          showStaticFallbackFill = !hasSnappedInitial,
-          onClick = onSelectMapTab,
-          modifier = Modifier
-            .onGloballyPositioned { coords ->
-              val updated = TopModeSegmentBounds(
-                leftPx = coords.positionInParent().x.toInt(),
-                size = coords.size,
-              )
-              if (tabBounds[MainTab.MAP] != updated) {
-                tabBounds = tabBounds + (MainTab.MAP to updated)
-              }
-            }
-            .testTag("nav_tab_map"),
-        )
-        TopModeTabSegment(
-          selected = activeTab == MainTab.ADOPTION,
-          selectedIcon = Icons.Rounded.Home,
-          unselectedIcon = Icons.Outlined.Home,
-          label = "Adopción",
-          compact = compact,
-          showStaticFallbackFill = !hasSnappedInitial,
-          onClick = onSelectAdoptionTab,
-          modifier = Modifier
-            .onGloballyPositioned { coords ->
-              val updated = TopModeSegmentBounds(
-                leftPx = coords.positionInParent().x.toInt(),
-                size = coords.size,
-              )
-              if (tabBounds[MainTab.ADOPTION] != updated) {
-                tabBounds = tabBounds + (MainTab.ADOPTION to updated)
-              }
-            }
-            .testTag("nav_tab_adoption"),
-        )
-      }
-    }
-  }
-}
-
-@Composable
-private fun TopModeTabSegment(
-  selected: Boolean,
-  selectedIcon: ImageVector,
-  unselectedIcon: ImageVector,
-  label: String,
-  compact: Boolean,
-  showStaticFallbackFill: Boolean,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  val contentColor by animateColorAsState(
-    targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-    animationSpec = tween(durationMillis = 180),
-    label = "topModeTabColor",
-  )
-
-  Row(
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 5.dp),
-    modifier = modifier
-      .minimumInteractiveComponentSize()
-      .clip(RoundedCornerShape(50))
-      .then(
-        if (selected && showStaticFallbackFill) {
-          Modifier.background(AuthLogoTerracotta)
-        } else {
-          Modifier
-        },
-      )
-      .selectable(
-        selected = selected,
-        role = Role.Tab,
-        onClick = onClick,
-      )
-      .padding(horizontal = if (compact) 9.dp else 11.dp, vertical = 7.dp),
-  ) {
-    Icon(
-      imageVector = if (selected) selectedIcon else unselectedIcon,
-      contentDescription = null,
-      tint = contentColor,
-      modifier = Modifier.size(if (compact) 15.dp else 16.dp),
-    )
-    Text(
-      text = label,
-      style = MaterialTheme.typography.labelLarge.copy(
-        fontSize = if (compact) 12.sp else 13.sp,
-        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-      ),
-      color = contentColor,
-      maxLines = 1,
-      softWrap = false,
-      overflow = TextOverflow.Ellipsis,
-    )
   }
 }
 
@@ -1837,8 +1656,8 @@ private fun MapCategoryFilterChipsRow(
       }
       val chipIcon = when (cat) {
         PostCategory.LOST -> Icons.Rounded.Search
-        PostCategory.FOUND -> Icons.Rounded.FavoriteBorder
-        PostCategory.ABUSE -> Icons.Outlined.Shield
+        PostCategory.FOUND -> Icons.Rounded.Favorite
+        PostCategory.ABUSE -> Icons.Rounded.PriorityHigh
       }
       FilterChip(
         selected = selected,
@@ -1851,11 +1670,20 @@ private fun MapCategoryFilterChipsRow(
           )
         },
         leadingIcon = {
-          Icon(
-            imageVector = chipIcon,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-          )
+          // Mismo color y símbolo que el pin de esta categoría en el mapa
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .size(20.dp)
+              .background(Color(style.pinColorInt), CircleShape),
+          ) {
+            Icon(
+              imageVector = chipIcon,
+              contentDescription = null,
+              tint = if (cat == PostCategory.LOST) EspressoInk else Color.White,
+              modifier = Modifier.size(13.dp),
+            )
+          }
         },
         colors = FilterChipDefaults.filterChipColors(
           containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
@@ -1971,7 +1799,7 @@ private fun VetClinicsFloatingTogglePill(
           }
         }
         Text(
-          text = "VETS",
+          text = "Veterinarias",
           style = MaterialTheme.typography.labelMedium.copy(
             fontWeight = FontWeight.ExtraBold,
             fontSize = 11.5.sp,
@@ -2011,6 +1839,7 @@ internal fun MapBottomOverlayControls(
   onScanPosterClick: () -> Unit,
   onRecenterGpsClick: () -> Unit,
   modifier: Modifier = Modifier,
+  onShowList: (() -> Unit)? = null,
 ) {
   BoxWithConstraints(
     modifier = modifier.fillMaxWidth(),
@@ -2045,6 +1874,10 @@ internal fun MapBottomOverlayControls(
         )
       }
 
+      if (onShowList != null) {
+        ListMapToggleButton(isListMode = false, onClick = onShowList)
+      }
+
       Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2075,8 +1908,9 @@ internal fun MapBottomOverlayControls(
         Spacer(modifier = Modifier.width(12.dp))
 
         Surface(
-          color = MaterialTheme.colorScheme.primary,
-          contentColor = MaterialTheme.colorScheme.onPrimary,
+          color = MaterialTheme.colorScheme.surface,
+          contentColor = MaterialTheme.colorScheme.primary,
+          border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
           shape = RoundedCornerShape(50),
           shadowElevation = 6.dp,
           modifier = Modifier
@@ -2112,15 +1946,50 @@ internal fun MapBottomOverlayControls(
 }
 
 @Composable
+private fun ListMapToggleButton(
+  isListMode: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    onClick = onClick,
+    color = MaterialTheme.colorScheme.surface,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    shape = RoundedCornerShape(50),
+    shadowElevation = 6.dp,
+    modifier = modifier
+      .defaultMinSize(minHeight = 48.dp)
+      .testTag("toggle_list_map_button"),
+  ) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+      Icon(
+        imageVector = if (isListMode) Icons.Rounded.Map else Icons.AutoMirrored.Rounded.FormatListBulleted,
+        contentDescription = null,
+        modifier = Modifier.size(18.dp),
+      )
+      Text(
+        text = if (isListMode) "Ver mapa" else "Ver lista",
+        style = MaterialTheme.typography.labelLarge,
+      )
+    }
+  }
+}
+
+@Composable
 private fun SafePetBottomNavBar(
   currentTab: MainTab,
-  isListMode: Boolean,
   nearbyCount: Int,
+  chatsCount: Int,
   onSelectMap: () -> Unit,
-  onSelectList: () -> Unit,
+  onSelectAdoption: () -> Unit,
   onPublishClick: () -> Unit,
+  onOpenMessages: () -> Unit,
   onOpenAlerts: () -> Unit,
-  onOpenProfile: () -> Unit,
   catController: TuxedoCatController? = null,
   companionPet: CompanionPet = CompanionPet.CAT,
   modifier: Modifier = Modifier,
@@ -2164,7 +2033,7 @@ private fun SafePetBottomNavBar(
             .padding(horizontal = 6.dp, vertical = 6.dp),
         ) {
           BottomBarNavItem(
-            selected = currentTab == MainTab.MAP && !isListMode,
+            selected = currentTab == MainTab.MAP,
             icon = Icons.Outlined.Map,
             label = "Mapa",
             onClick = onSelectMap,
@@ -2174,13 +2043,13 @@ private fun SafePetBottomNavBar(
           )
 
           BottomBarNavItem(
-            selected = currentTab == MainTab.MAP && isListMode,
-            icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
-            label = "Lista",
-            onClick = onSelectList,
+            selected = currentTab == MainTab.ADOPTION,
+            icon = Icons.Outlined.Home,
+            label = "Adopción",
+            onClick = onSelectAdoption,
             modifier = Modifier
               .weight(1f)
-              .testTag("toggle_list_map_button"),
+              .testTag("nav_tab_adoption"),
           )
 
           // Center slot aligned under the raised circular Publish button
@@ -2200,10 +2069,21 @@ private fun SafePetBottomNavBar(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
               ),
-              color = PublishOrange,
+              color = MaterialTheme.colorScheme.primary,
               maxLines = 1,
             )
           }
+
+          BottomBarNavItem(
+            selected = currentTab == MainTab.MESSAGES,
+            icon = Icons.Rounded.MailOutline,
+            label = "Mensajes",
+            badgeCount = chatsCount,
+            onClick = onOpenMessages,
+            modifier = Modifier
+              .weight(1f)
+              .testTag("nav_tab_messages"),
+          )
 
           BottomBarNavItem(
             selected = false,
@@ -2214,16 +2094,6 @@ private fun SafePetBottomNavBar(
             modifier = Modifier
               .weight(1f)
               .testTag("alerts_button"),
-          )
-
-          BottomBarNavItem(
-            selected = false,
-            icon = Icons.Outlined.Person,
-            label = "Perfil",
-            onClick = onOpenProfile,
-            modifier = Modifier
-              .weight(1f)
-              .testTag("bottom_nav_profile"),
           )
         }
       }
@@ -2280,20 +2150,20 @@ private fun BottomBarNavItem(
   modifier: Modifier = Modifier,
   badgeCount: Int = 0,
 ) {
-  val contentColor = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+  val contentColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
     modifier = modifier
       .defaultMinSize(minHeight = 52.dp)
       .clip(RoundedCornerShape(18.dp))
-      .clickable(onClick = onClick)
+      .selectable(selected = selected, onClick = onClick, role = Role.Tab)
       .padding(vertical = 4.dp),
   ) {
     BadgedBox(
       badge = {
         if (badgeCount > 0) {
-          Badge(containerColor = PublishOrange, contentColor = Color.White) {
+          Badge(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
             Text(badgeCount.coerceAtMost(99).toString())
           }
         }

@@ -202,6 +202,8 @@ internal data class SolidPinSpec(
 
 internal enum class PinSymbolKind {
   PAW,
+  SEARCH,
+  HEART,
   EXCLAMATION,
   CHECK,
 }
@@ -217,21 +219,21 @@ internal fun solidPinSpecFor(category: PostCategory, isResolved: Boolean): Solid
   }
   return when (category) {
     PostCategory.LOST -> SolidPinSpec(
-      fillColorInt = 0xFFE53935.toInt(),
+      fillColorInt = 0xFFE3A12B.toInt(),
       borderColorInt = 0xFFFFFFFF.toInt(),
-      symbolColorInt = 0xFFFFFFFF.toInt(),
-      symbolKind = PinSymbolKind.PAW,
+      symbolColorInt = 0xFF2F2522.toInt(),
+      symbolKind = PinSymbolKind.SEARCH,
     )
     PostCategory.FOUND -> SolidPinSpec(
       fillColorInt = 0xFF2E9E5B.toInt(),
       borderColorInt = 0xFFFFFFFF.toInt(),
       symbolColorInt = 0xFFFFFFFF.toInt(),
-      symbolKind = PinSymbolKind.PAW,
+      symbolKind = PinSymbolKind.HEART,
     )
     PostCategory.ABUSE -> SolidPinSpec(
-      fillColorInt = 0xFFFF7A1A.toInt(),
+      fillColorInt = 0xFFA83B68.toInt(),
       borderColorInt = 0xFFFFFFFF.toInt(),
-      symbolColorInt = 0xFF141110.toInt(),
+      symbolColorInt = 0xFFFFFFFF.toInt(),
       symbolKind = PinSymbolKind.EXCLAMATION,
     )
   }
@@ -300,6 +302,8 @@ internal fun createSolidCategoryPinBitmap(
 
   when (spec.symbolKind) {
     PinSymbolKind.PAW -> drawPawSymbol(canvas, cx, cy, radius, symbolPaint)
+    PinSymbolKind.SEARCH -> drawSearchSymbol(canvas, cx, cy, radius, spec.symbolColorInt)
+    PinSymbolKind.HEART -> drawHeartSymbol(canvas, cx, cy, radius, symbolPaint)
     PinSymbolKind.EXCLAMATION -> drawExclamationSymbol(canvas, cx, cy, radius, symbolPaint)
     PinSymbolKind.CHECK -> drawCheckSymbol(canvas, cx, cy, radius, spec.symbolColorInt)
   }
@@ -341,6 +345,39 @@ private fun drawPawSymbol(
     canvas.drawOval(tx - rx, ty - ry, tx + rx, ty + ry, paint)
     canvas.restore()
   }
+}
+
+private fun drawSearchSymbol(
+  canvas: Canvas,
+  cx: Float,
+  cy: Float,
+  radius: Float,
+  colorInt: Int,
+) {
+  val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = colorInt
+    style = Paint.Style.STROKE
+    strokeWidth = radius * 0.17f
+    strokeCap = Paint.Cap.ROUND
+  }
+  canvas.drawCircle(cx - radius * 0.08f, cy - radius * 0.08f, radius * 0.27f, paint)
+  canvas.drawLine(cx + radius * 0.12f, cy + radius * 0.12f, cx + radius * 0.37f, cy + radius * 0.37f, paint)
+}
+
+private fun drawHeartSymbol(
+  canvas: Canvas,
+  cx: Float,
+  cy: Float,
+  radius: Float,
+  paint: Paint,
+) {
+  val heart = Path().apply {
+    moveTo(cx, cy + radius * 0.42f)
+    cubicTo(cx - radius * 0.66f, cy - radius * 0.02f, cx - radius * 0.40f, cy - radius * 0.54f, cx, cy - radius * 0.20f)
+    cubicTo(cx + radius * 0.40f, cy - radius * 0.54f, cx + radius * 0.66f, cy - radius * 0.02f, cx, cy + radius * 0.42f)
+    close()
+  }
+  canvas.drawPath(heart, paint)
 }
 
 private fun drawExclamationSymbol(

@@ -79,7 +79,7 @@ import com.example.ui.theme.DarkAuthPeachTop
 import com.example.ui.theme.DarkSkyContainer
 import com.example.ui.theme.DarkSkyInk
 import com.example.ui.theme.LocalIsDarkTheme
-import com.example.ui.theme.PublishOrange
+import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.SkyDeepInk
 import com.example.ui.theme.SkyPastel
 import com.example.util.LegalPreferences
@@ -214,7 +214,7 @@ fun TermsAcceptanceScreen(
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(
                   1.dp,
-                  if (isChecked) PublishOrange.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant,
+                  if (isChecked) CoralPrimary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant,
                 ),
                 modifier = Modifier
                   .fillMaxWidth()
@@ -232,7 +232,7 @@ fun TermsAcceptanceScreen(
                     checked = isChecked,
                     onCheckedChange = { if (!isSaving) isChecked = it },
                     colors = CheckboxDefaults.colors(
-                      checkedColor = PublishOrange,
+                      checkedColor = CoralPrimary,
                       checkmarkColor = Color.White,
                       uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
@@ -264,7 +264,7 @@ fun TermsAcceptanceScreen(
                 enabled = isChecked && !isSaving,
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
-                  containerColor = PublishOrange,
+                  containerColor = CoralPrimary,
                   contentColor = Color.White,
                   disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                   disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,

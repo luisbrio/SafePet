@@ -131,7 +131,7 @@ fun categoryStyle(
     PostCategory.FOUND -> CategoryVisualStyle(
       containerColor = if (darkTheme) MintDeepInk else MintPastelContainer,
       contentColor = if (darkTheme) MintPastelContainer else MintDeepInk,
-      pinColorInt = 0xFF3E9C83.toInt(),
+      pinColorInt = 0xFF2E9E5B.toInt(),
       pinStrokeColorInt = 0xFFFFFFFF.toInt(),
       label = "Mascota encontrada",
       icon = Icons.Rounded.Favorite,
@@ -139,7 +139,7 @@ fun categoryStyle(
     PostCategory.ABUSE -> CategoryVisualStyle(
       containerColor = if (darkTheme) RoseDeepInk else RosePastelContainer,
       contentColor = if (darkTheme) RosePastelContainer else RoseDeepInk,
-      pinColorInt = 0xFFC74A7E.toInt(),
+      pinColorInt = 0xFFA83B68.toInt(),
       pinStrokeColorInt = 0xFFFFFFFF.toInt(),
       label = "Maltrato animal",
       icon = Icons.Rounded.ReportProblem,
