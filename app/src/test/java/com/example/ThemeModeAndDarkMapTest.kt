@@ -3,7 +3,7 @@ package com.example
 import android.content.Context
 import android.graphics.ColorMatrix
 import androidx.test.core.app.ApplicationProvider
-import com.example.ui.components.buildWarmDarkMapColorMatrix
+import com.example.ui.components.buildNightMapColorMatrix
 import com.example.util.ThemeMode
 import com.example.util.ThemePreferences
 import kotlinx.coroutines.flow.first
@@ -51,14 +51,14 @@ class ThemeModeAndDarkMapTest {
   }
 
   @Test
-  fun warmDarkMapColorMatrix_invertsLightLandToWarmDarkAndLiftsLabels() {
-    val matrix = buildWarmDarkMapColorMatrix()
+  fun nightMapColorMatrix_invertsLightLandToSoftBlueAndLiftsLabels() {
+    val matrix = buildNightMapColorMatrix()
 
     // Typical OpenStreetMap light land tile: rgb(242, 239, 233)
     val land = applyMatrix(matrix, 242, 239, 233)
     val landLuminance = 0.2126f * land[0] + 0.7152f * land[1] + 0.0722f * land[2]
-    assertTrue("Expected dark land luminance < 70, got $landLuminance", landLuminance < 70f)
-    assertTrue("Expected warm tint R >= G >= B for land, got ${land.contentToString()}", land[0] >= land[1] && land[1] >= land[2])
+    assertTrue("Expected soft dark land luminance in 55..85, got $landLuminance", landLuminance in 55f..85f)
+    assertTrue("Expected cool tint B >= G >= R for land, got ${land.contentToString()}", land[2] >= land[1] && land[1] >= land[0])
     assertEquals(255f, land[3], 0.01f)
 
     // Typical dark street label / border: rgb(60, 60, 60)

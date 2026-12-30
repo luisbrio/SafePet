@@ -1817,7 +1817,7 @@ class MapScreenStartupTest {
 
   @Test
   fun safePetCommunityMap_usesCloserDefaultZoomAndSolidPinsWithoutTransparentGaps() {
-    assertEquals(16.5, DEFAULT_COMMUNITY_MAP_ZOOM, 0.01)
+    assertEquals(17.0, DEFAULT_COMMUNITY_MAP_ZOOM, 0.01)
 
     val lostSpec = solidPinSpecFor(PostCategory.LOST, isResolved = false)
     assertEquals(0xFFE3A12B.toInt(), lostSpec.fillColorInt)

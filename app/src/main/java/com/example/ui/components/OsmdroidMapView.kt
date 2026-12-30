@@ -102,6 +102,7 @@ internal class SafeRegisterReceiver(context: Context) : IRegisterReceiver {
 
 private class OsmdroidMapHolder(
   var mapView: MapView? = null,
+  var centeredOnUser: Boolean = false,
   var isDetached: Boolean = false,
   var lastPosts: List<PetPost>? = null,
   var lastSelectedPostId: String? = null,
@@ -141,15 +142,17 @@ private fun createSafeMapView(context: Context, darkTheme: Boolean): MapView {
     setDestroyMode(false)
     setTileSource(TileSourceFactory.MAPNIK)
     setMultiTouchControls(true)
+    // Agranda calles y nombres según la pantalla; sin esto se ven diminutos y el área parece enorme.
+    setTilesScaleFactor((appCtx.resources.displayMetrics.density * 0.65f).coerceIn(1f, 2f))
     zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
     applyMapThemeStyle(this, darkTheme)
   }
 }
 
 internal fun applyMapThemeStyle(map: MapView, darkTheme: Boolean) {
-  val bgColor = if (darkTheme) 0xFF231E1B.toInt() else 0xFFF3F1EA.toInt()
-  val gridLineColor = if (darkTheme) 0xFF332B27.toInt() else 0xFFEAE7DF.toInt()
-  val filter = if (darkTheme) WarmDarkTwilightTileFilter else GoogleMapsLightTileFilter
+  val bgColor = if (darkTheme) 0xFF3A475E.toInt() else 0xFFF3F1EA.toInt()
+  val gridLineColor = if (darkTheme) 0xFF465470.toInt() else 0xFFEAE7DF.toInt()
+  val filter = if (darkTheme) NightBlueTileFilter else GoogleMapsLightTileFilter
   map.setBackgroundColor(bgColor)
   map.overlayManager.tilesOverlay.apply {
     loadingBackgroundColor = bgColor
@@ -173,25 +176,26 @@ private val GoogleMapsLightTileFilter: ColorMatrixColorFilter by lazy {
   ColorMatrixColorFilter(desaturate)
 }
 
-internal fun buildWarmDarkMapColorMatrix(): ColorMatrix {
-  val desaturate = ColorMatrix().apply { setSaturation(0.32f) }
-  val warmInvert = ColorMatrix(
+internal fun buildNightMapColorMatrix(): ColorMatrix {
+  val desaturate = ColorMatrix().apply { setSaturation(0.30f) }
+  // Invierte el mapa claro hacia un azul noche suave, sin llegar a negro.
+  val nightInvert = ColorMatrix(
     floatArrayOf(
-      -0.78f, 0f, 0f, 0f, 229f,
-      0f, -0.78f, 0f, 0f, 223f,
-      0f, 0f, -0.78f, 0f, 218f,
+      -0.64f, 0f, 0f, 0f, 212f,
+      0f, -0.64f, 0f, 0f, 224f,
+      0f, 0f, -0.64f, 0f, 244f,
       0f, 0f, 0f, 1f, 0f,
     )
   )
-  desaturate.postConcat(warmInvert)
+  desaturate.postConcat(nightInvert)
   return desaturate
 }
 
-private val WarmDarkTwilightTileFilter: ColorMatrixColorFilter by lazy {
-  ColorMatrixColorFilter(buildWarmDarkMapColorMatrix())
+private val NightBlueTileFilter: ColorMatrixColorFilter by lazy {
+  ColorMatrixColorFilter(buildNightMapColorMatrix())
 }
 
-internal const val DEFAULT_COMMUNITY_MAP_ZOOM = 16.5
+internal const val DEFAULT_COMMUNITY_MAP_ZOOM = 17.0
 
 internal data class SolidPinSpec(
   val fillColorInt: Int,
@@ -585,6 +589,7 @@ fun SafePetCommunityMap(
             ?: userLocation?.let { GeoPoint(it.latitude, it.longitude) }
             ?: GeoPoint(-33.4372, -70.6506) // Santiago default until GPS resolves
         controller.setCenter(initialPoint)
+        mapHolder.centeredOnUser = cameraTarget != null || userLocation != null
         mapHolder.mapView = this
         mapHolder.isDetached = false
         mapHolder.lastPosts = null
@@ -617,6 +622,10 @@ fun SafePetCommunityMap(
       if (mapHolder.lastDarkTheme != darkTheme) {
         mapHolder.lastDarkTheme = darkTheme
         applyMapThemeStyle(map, darkTheme)
+      }
+      if (!mapHolder.centeredOnUser && userLocation != null) {
+        mapHolder.centeredOnUser = true
+        map.controller.setCenter(GeoPoint(userLocation.latitude, userLocation.longitude))
       }
       if (
         mapHolder.lastPosts == posts &&
